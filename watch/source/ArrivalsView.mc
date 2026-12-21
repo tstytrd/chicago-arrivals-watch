@@ -1,0 +1,367 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+// One stop per screen: header (type, distance, name), then up to 3 arrivals.
+// Names and destinations too long for the screen scroll (see drawMarquee).
+// Up/down or swipe moves between stops; START or tap refreshes.
+class ArrivalsView extends WatchUi.View {
+    const CTA_BLUE = 0x00A1DE;
+    const GRAY = 0xAAAAAA;
+    const DIM = 0x777777;
+    const DELAY = 0xFF9933;
+
+    // Marquee for text too long for its box (stop name, destinations): hold at the
+    // start for 2 s, scroll to the end, hold 1 s, jump back to the start, repeat.
+    // Everything on screen shares one timeline: texts that finish early wait at
+    // their end while the longest one finishes, so they all restart together.
+    const MARQUEE_START_MS = 2000;
+    const MARQUEE_END_MS = 1000;
+    const MARQUEE_TICK_MS = 50;
+    const MARQUEE_STEP_PX = 4;          // 80 px per second
+    enum { HOLD_START, SCROLLING, HOLD_END }
+
+    private var _model as Model;
+    private var _timer as Timer.Timer = new Timer.Timer();
+    private var _timerRunning as Boolean = false;
+    private var _phase as Number = HOLD_START;
+    private var _offset as Number = 0;     // pixels scrolled on the shared timeline
+    private var _maxOffset as Number = 0;  // overflow of the longest text on screen
+    private var _frameMax as Number = 0;   // collected while drawing a frame
+    private var _screenId as Object? = null; // the stop the marquee belongs to
+
+    function initialize(model as Model) {
+        View.initialize();
+        _model = model;
+    }
+
+    function onHide() as Void {
+        stopMarquee();
+        _screenId = null; // restart from the beginning next time
+    }
+
+    // Draws text in a box. If it fits: centered (center=true) or left-aligned.
+    // If not: clipped to the box and scrolled by the shared marquee.
+    private function drawMarquee(dc as Dc, text as String, font as Graphics.FontType, left as Number,
+            y as Number, boxW as Number, boxH as Number, center as Boolean) as Void {
+        var textW = dc.getTextWidthInPixels(text, font);
+        if (textW <= boxW) {
+            if (center) {
+                dc.drawText(left + boxW / 2, y, font, text, Graphics.TEXT_JUSTIFY_CENTER);
+            } else {
+                dc.drawText(left, y, font, text, Graphics.TEXT_JUSTIFY_LEFT);
+            }
+            return;
+        }
+        var overflow = textW - boxW;
+        if (overflow > _frameMax) {
+            _frameMax = overflow;
+        }
+        var off = _offset < overflow ? _offset : overflow;
+        dc.setClip(left, y, boxW, boxH);
+        dc.drawText(left - off, y, font, text, Graphics.TEXT_JUSTIFY_LEFT);
+        dc.clearClip();
+    }
+
+    // Called after a stop's frame is drawn: starts, keeps or stops the marquee.
+    private function finishMarqueeFrame(stopId as Object?) as Void {
+        _maxOffset = _frameMax;
+        _frameMax = 0;
+        if (_maxOffset == 0) {
+            stopMarquee();
+            _screenId = stopId;
+            return;
+        }
+        // New stop on screen (scrolled or refreshed into a different one): start over.
+        var sameStop = _screenId != null && stopId != null && (_screenId as Object).equals(stopId);
+        if (!sameStop || !_timerRunning) {
+            _screenId = stopId;
+            var wasScrolled = _offset > 0;
+            startMarquee();
+            if (wasScrolled) {
+                WatchUi.requestUpdate(); // redraw from the start
+            }
+        }
+    }
+
+    private function startMarquee() as Void {
+        stopMarquee();
+        _phase = HOLD_START;
+        _offset = 0;
+        _timer.start(method(:onMarqueeHoldDone), MARQUEE_START_MS, false);
+        _timerRunning = true;
+    }
+
+    private function stopMarquee() as Void {
+        if (_timerRunning) {
+            _timer.stop();
+            _timerRunning = false;
+        }
+        _offset = 0;
+    }
+
+    function onMarqueeHoldDone() as Void {
+        if (_phase == HOLD_START) {
+            _phase = SCROLLING;
+            _timer.start(method(:onMarqueeTick), MARQUEE_TICK_MS, true);
+        } else {
+            // End hold finished: back to the start and hold again.
+            _phase = HOLD_START;
+            _offset = 0;
+            _timer.start(method(:onMarqueeHoldDone), MARQUEE_START_MS, false);
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function onMarqueeTick() as Void {
+        _offset += MARQUEE_STEP_PX;
+        if (_offset >= _maxOffset) {
+            _offset = _maxOffset;
+            _timer.stop();
+            _phase = HOLD_END;
+            _timer.start(method(:onMarqueeHoldDone), MARQUEE_END_MS, false);
+        }
+        WatchUi.requestUpdate();
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        var m = _model;
+        if (m.stops.size() > 0) {
+            drawStop(dc, m.stops[m.index], m.index, m.stops.size());
+            finishMarqueeFrame(m.stops[m.index]["id"]);
+            drawFooter(dc);
+            return;
+        }
+
+        switch (m.status) {
+            case STATUS_GPS:
+                drawMessage(dc, str(Rez.Strings.FindingGps), str(Rez.Strings.FindingGpsHint));
+                break;
+            case STATUS_NO_GPS:
+                drawMessage(dc, str(Rez.Strings.NoGps), str(Rez.Strings.RetryHint));
+                break;
+            case STATUS_LOADING:
+                drawMessage(dc, str(Rez.Strings.Loading), "");
+                break;
+            case STATUS_READY:
+                drawMessage(dc, str(Rez.Strings.NoStops), str(Rez.Strings.NoStopsHint));
+                break;
+            default:
+                drawMessage(dc, m.errorTitle != null ? m.errorTitle as String : "",
+                    m.errorHint != null ? m.errorHint as String : "");
+                break;
+        }
+    }
+
+    private function drawMessage(dc as Dc, title as String, hint as String) as Void {
+        var w = dc.getWidth();
+        var cy = dc.getHeight() / 2;
+        dc.setColor(CTA_BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, cy - 90, Graphics.FONT_XTINY, "CTA", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        var y = drawWrapped(dc, title, Graphics.FONT_SMALL, w / 2, cy - 50, w - 100);
+        if (hint.length() > 0) {
+            dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
+            drawWrapped(dc, hint, Graphics.FONT_XTINY, w / 2, y + 10, w - 110);
+        }
+    }
+
+    // Layout is computed from font heights, since users can scale fonts on the watch.
+    private function drawStop(dc as Dc, stop as Dictionary, idx as Number, count as Number) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        var isTrain = "train".equals(stop["type"]);
+        var hx = dc.getFontHeight(Graphics.FONT_XTINY);
+        var ht = dc.getFontHeight(Graphics.FONT_TINY);
+        var hs = dc.getFontHeight(Graphics.FONT_SMALL);
+
+        // Page indicator.
+        var y = h / 20;
+        dc.setColor(DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y, Graphics.FONT_XTINY, (idx + 1).toString() + "/" + count.toString(),
+            Graphics.TEXT_JUSTIFY_CENTER);
+
+        // "TRAIN  300 ft"
+        y += hx * 85 / 100;
+        var kind = str(isTrain ? Rez.Strings.Train : Rez.Strings.Bus);
+        dc.setColor(isTrain ? CTA_BLUE : GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y, Graphics.FONT_XTINY, kind + "  " + formatDistance(stop["dist"] as Number),
+            Graphics.TEXT_JUSTIFY_CENTER);
+
+        // Stop name: centered if it fits, otherwise a scrolling marquee.
+        y += hx * 85 / 100;
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        var nameW = chordWidth(w, h, y) - 40;
+        drawMarquee(dc, stop["name"] as String, Graphics.FONT_SMALL, cx - nameW / 2, y, nameW, hs, true);
+
+        y += hs + 4;
+        dc.setColor(0x333333, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(cx - 150, y, cx + 150, y);
+        y += 6;
+
+        var footerTop = h - h / 20 - hx - 4;
+        var arrivals = stop["arrivals"] as Array<Dictionary>?;
+        if (arrivals == null || arrivals.size() == 0) {
+            var note = stop["note"] instanceof String ? stop["note"] as String : str(Rez.Strings.NoStops);
+            dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
+            drawWrapped(dc, note, Graphics.FONT_SMALL, cx, (y + footerTop) / 2 - hs, w - 120);
+            return;
+        }
+
+        // Each row: route (+ bus direction) and minutes on one line, destination below.
+        var rowH = ht * 80 / 100 + hx * 85 / 100;
+        for (var i = 0; i < arrivals.size() && i < 3 && y + rowH <= footerTop; i++) {
+            var a = arrivals[i];
+            // Narrowest point of this row, whether it sits above or below the center.
+            var chord = chordWidth(w, h, y);
+            var chordBottom = chordWidth(w, h, y + rowH);
+            var half = (chordBottom < chord ? chordBottom : chord) / 2 - 22;
+            var left = cx - half;
+            var right = cx + half;
+
+            // Route: line color for trains, white for buses.
+            var route = a["route"] as String;
+            dc.setColor(isTrain ? lineColor(route) : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            var label = route;
+            if (a["dir"] instanceof String) {
+                label = label + " " + a["dir"];
+            }
+            dc.drawText(left, y, Graphics.FONT_TINY, label, Graphics.TEXT_JUSTIFY_LEFT);
+
+            // Minutes, right-aligned. Orange if delayed, gray if schedule-based.
+            var min = a["min"] as Number;
+            var minText = min <= 0 ? str(Rez.Strings.Due) : min.toString() + " " + str(Rez.Strings.Min);
+            var minColor = a["dly"] == true ? DELAY : (a["sch"] == true ? GRAY : Graphics.COLOR_WHITE);
+            dc.setColor(minColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(right, y, Graphics.FONT_TINY, minText, Graphics.TEXT_JUSTIFY_RIGHT);
+
+            // Destination under the route; scrolls if too long.
+            dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
+            drawMarquee(dc, a["dest"] as String, Graphics.FONT_XTINY, left, y + ht * 80 / 100,
+                right - left, hx, false);
+            y += rowH + 4;
+        }
+    }
+
+    // Width of the round screen at height y.
+    private function chordWidth(w as Number, h as Number, y as Number) as Number {
+        var r = w / 2.0;
+        var dy = (y - h / 2.0).abs();
+        if (dy >= r) {
+            return 0;
+        }
+        return (2 * Math.sqrt(r * r - dy * dy)).toNumber();
+    }
+
+    // "Updating" while a refresh runs, else the error, else the time of the data.
+    private function drawFooter(dc as Dc) as Void {
+        var m = _model;
+        var text = "";
+        var color = DIM;
+        if (m.status == STATUS_LOADING || m.status == STATUS_GPS) {
+            text = str(Rez.Strings.Updating);
+            color = CTA_BLUE;
+        } else if (m.status == STATUS_ERROR && m.errorTitle != null) {
+            text = m.errorTitle as String;
+            color = DELAY;
+        } else if (m.status == STATUS_NO_GPS) {
+            text = str(Rez.Strings.NoGps);
+            color = DELAY;
+        } else if (m.updatedAt != null) {
+            var t = Gregorian.info(m.updatedAt as Time.Moment, Time.FORMAT_SHORT);
+            var hour = t.hour;
+            if (!System.getDeviceSettings().is24Hour) {
+                hour = hour % 12;
+                if (hour == 0) {
+                    hour = 12;
+                }
+            }
+            text = hour.toString() + ":" + t.min.format("%02d");
+        }
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() - dc.getHeight() / 20 - dc.getFontHeight(Graphics.FONT_XTINY), Graphics.FONT_XTINY,
+            fit(dc, text, Graphics.FONT_XTINY, 240), Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // --- helpers ---
+
+    private function str(id as ResourceId) as String {
+        return WatchUi.loadResource(id) as String;
+    }
+
+    // Meters -> "300 ft" / "0.3 mi" or "90 m" / "0.6 km", following the watch's unit setting.
+    private function formatDistance(meters as Number) as String {
+        if (System.getDeviceSettings().distanceUnits == System.UNIT_STATUTE) {
+            var feet = meters * 3.28084;
+            if (feet < 1000) {
+                return ((feet / 10).toNumber() * 10).toString() + " ft";
+            }
+            return (meters / 1609.344).format("%.1f") + " mi";
+        }
+        if (meters < 1000) {
+            return meters.toString() + " m";
+        }
+        return (meters / 1000.0).format("%.1f") + " km";
+    }
+
+    // CTA line colors, lightened where the official color is too dark on black.
+    private function lineColor(line as String) as Number {
+        if (line.equals("Red")) { return 0xE0304E; }
+        if (line.equals("Blue")) { return 0x00A1DE; }
+        if (line.equals("Brown")) { return 0xA86B3C; }
+        if (line.equals("Green")) { return 0x2DBE5A; }
+        if (line.equals("Orange")) { return 0xF9661C; }
+        if (line.equals("Purple")) { return 0x8E6CD1; }
+        if (line.equals("Pink")) { return 0xE27EA6; }
+        if (line.equals("Yellow")) { return 0xF9E300; }
+        return Graphics.COLOR_WHITE;
+    }
+
+    // Truncates text with "…" so it fits in maxWidth pixels.
+    private function fit(dc as Dc, text as String, font as Graphics.FontType, maxWidth as Number) as String {
+        if (dc.getTextWidthInPixels(text, font) <= maxWidth) {
+            return text;
+        }
+        var s = text;
+        while (s.length() > 1 && dc.getTextWidthInPixels(s + "…", font) > maxWidth) {
+            s = s.substring(0, s.length() - 1) as String;
+        }
+        return s + "…";
+    }
+
+    // Word-wraps text into lines that fit maxWidth, centered at x, starting at y.
+    // Returns the y just below the last line.
+    private function drawWrapped(dc as Dc, text as String, font as Graphics.FontType,
+            x as Number, y as Number, maxWidth as Number) as Number {
+        var lineHeight = dc.getFontHeight(font);
+        var line = "";
+        var rest = text;
+        while (rest.length() > 0) {
+            var sp = rest.find(" ");
+            var word = sp == null ? rest : rest.substring(0, sp) as String;
+            rest = sp == null ? "" : rest.substring(sp + 1, rest.length()) as String;
+            var candidate = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && dc.getTextWidthInPixels(candidate, font) > maxWidth) {
+                dc.drawText(x, y, font, line, Graphics.TEXT_JUSTIFY_CENTER);
+                y += lineHeight;
+                line = word;
+            } else {
+                line = candidate;
+            }
+        }
+        if (line.length() > 0) {
+            dc.drawText(x, y, font, line, Graphics.TEXT_JUSTIFY_CENTER);
+            y += lineHeight;
+        }
+        return y; // just below the last line
+    }
+}

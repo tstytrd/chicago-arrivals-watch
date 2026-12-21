@@ -1,5 +1,30 @@
 <strings>
     <string id="AppName">CTA Arrivals</string>
-    <string id="Hello">CTA Arrivals</string>
-    <string id="HelloSub">Hello, Chicago!</string>
+
+    <!-- Settings (shown in the Garmin Connect phone app) -->
+    <string id="SettingRelayUrl">Relay URL</string>
+    <string id="SettingRelayUrlPrompt">https://cta-garmin-relay.your-subdomain.workers.dev</string>
+    <string id="SettingAppToken">App token</string>
+    <string id="SettingAppTokenPrompt">The APP_TOKEN secret set on your relay</string>
+
+    <!-- Status messages -->
+    <string id="FindingGps">Finding your location</string>
+    <string id="FindingGpsHint">Works best outdoors</string>
+    <string id="NoGps">No GPS fix yet</string>
+    <string id="Loading">Getting arrivals</string>
+    <string id="NoPhone">Phone not connected</string>
+    <string id="NoPhoneHint">Open Garmin Connect on your phone</string>
+    <string id="NotSetUp">Relay not set up</string>
+    <string id="NotSetUpHint">Set Relay URL in the Garmin Connect app</string>
+    <string id="BadToken">Wrong app token</string>
+    <string id="BadTokenHint">Check App token in settings</string>
+    <string id="RelayError">Relay error</string>
+    <string id="NoStops">No CTA stops nearby</string>
+    <string id="NoStopsHint">Within 400 m of a bus stop or 800 m of a station</string>
+    <string id="RetryHint">Press START to retry</string>
+    <string id="Updating">Updating</string>
+    <string id="Due">Due</string>
+    <string id="Min">min</string>
+    <string id="Bus">BUS</string>
+    <string id="Train">TRAIN</string>
 </strings>

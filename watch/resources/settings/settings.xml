@@ -1,0 +1,8 @@
+<settings>
+    <setting propertyKey="@Properties.RelayUrl" title="@Strings.SettingRelayUrl" prompt="@Strings.SettingRelayUrlPrompt">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
+    <setting propertyKey="@Properties.AppToken" title="@Strings.SettingAppToken" prompt="@Strings.SettingAppTokenPrompt">
+        <settingConfig type="alphaNumeric"/>
+    </setting>
+</settings>

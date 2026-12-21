@@ -26,3 +26,7 @@ data/cache/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Watch app local settings and generated resources
+watch/local.env
+watch/gen/
