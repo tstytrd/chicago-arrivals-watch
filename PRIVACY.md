@@ -34,7 +34,7 @@ are kept in memory while the app is open and discarded when you close it.
 
 ## Running your own copy
 
-This app is open source ([source code](https://github.com/tstytrd/cta-garmin)).
+This app is open source ([source code](https://github.com/tstytrd/chicago-arrivals-watch)).
 If you build it with your own relay, this policy describes the code as written,
 but you are responsible for how your own relay is configured.
 
@@ -45,4 +45,4 @@ Data provided by CTA.
 
 ## Questions
 
-Open an issue at https://github.com/tstytrd/cta-garmin/issues.
+Open an issue at https://github.com/tstytrd/chicago-arrivals-watch/issues.

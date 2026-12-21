@@ -1,4 +1,4 @@
-// cta-garmin relay: Cloudflare Worker between the watch and CTA's APIs.
+// Chicago Arrivals relay: Cloudflare Worker between the watch and CTA's APIs.
 //
 //   GET /health                       -> {"ok":true}
 //   GET /nearby?lat=..&lon=..         -> nearest stops, no arrivals

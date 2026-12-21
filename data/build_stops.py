@@ -37,7 +37,7 @@ LAT_RANGE, LON_RANGE = (41.6, 42.2), (-88.0, -87.5)
 
 def download(url, dest):
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "cta-garmin-stops-builder"})
+    req = urllib.request.Request(url, headers={"User-Agent": "chicago-arrivals-stops-builder"})
     with urllib.request.urlopen(req, timeout=300) as resp, open(dest + ".part", "wb") as f:
         last_modified = resp.headers.get("Last-Modified", "")
         while True:
