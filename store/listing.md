@@ -24,7 +24,7 @@ Data provided by CTA. This app is neither made nor endorsed by the CTA (Chicago 
 ## What's New
 
 ```
-First beta.
+Train lines are shown as badges in the official CTA line colors. Added a NOTICE file.
 ```
 
 ## Other fields

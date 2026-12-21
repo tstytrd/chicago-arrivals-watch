@@ -238,14 +238,18 @@ class ArrivalsView extends WatchUi.View {
             var left = cx - half;
             var right = cx + half;
 
-            // Route: line color for trains, white for buses.
+            // Route: trains get a badge in the official line color, buses plain white text.
             var route = a["route"] as String;
-            dc.setColor(isTrain ? lineColor(route) : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            var label = route;
-            if (a["dir"] instanceof String) {
-                label = label + " " + a["dir"];
+            if (isTrain) {
+                drawLineBadge(dc, route, left, y, ht);
+            } else {
+                var label = route;
+                if (a["dir"] instanceof String) {
+                    label = label + " " + a["dir"];
+                }
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(left, y, Graphics.FONT_TINY, label, Graphics.TEXT_JUSTIFY_LEFT);
             }
-            dc.drawText(left, y, Graphics.FONT_TINY, label, Graphics.TEXT_JUSTIFY_LEFT);
 
             // Minutes, right-aligned. Orange if delayed, gray if schedule-based.
             var min = a["min"] as Number;
@@ -323,17 +327,36 @@ class ArrivalsView extends WatchUi.View {
         return (meters / 1000.0).format("%.1f") + " km";
     }
 
-    // CTA line colors, lightened where the official color is too dark on black.
+    // Official CTA 'L' route colors, used exactly as published (CTA's developer
+    // guidelines allow "proper CTA 'L' route colors"). Shown as a filled badge with
+    // contrasting text so the darker colors still read on a black screen.
     private function lineColor(line as String) as Number {
-        if (line.equals("Red")) { return 0xE0304E; }
+        if (line.equals("Red")) { return 0xC60C30; }
         if (line.equals("Blue")) { return 0x00A1DE; }
-        if (line.equals("Brown")) { return 0xA86B3C; }
-        if (line.equals("Green")) { return 0x2DBE5A; }
-        if (line.equals("Orange")) { return 0xF9661C; }
-        if (line.equals("Purple")) { return 0x8E6CD1; }
+        if (line.equals("Brown")) { return 0x62361B; }
+        if (line.equals("Green")) { return 0x009B3A; }
+        if (line.equals("Orange")) { return 0xF9461C; }
+        if (line.equals("Purple")) { return 0x522398; }
         if (line.equals("Pink")) { return 0xE27EA6; }
         if (line.equals("Yellow")) { return 0xF9E300; }
-        return Graphics.COLOR_WHITE;
+        return 0x565A5C; // unknown line: neutral gray
+    }
+
+    // Yellow and Pink are light: dark text on them, white text on the rest.
+    private function lineTextColor(line as String) as Number {
+        return (line.equals("Yellow") || line.equals("Pink")) ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE;
+    }
+
+    private function drawLineBadge(dc as Dc, line as String, x as Number, y as Number, rowFontH as Number) as Void {
+        var padX = 10;
+        var textW = dc.getTextWidthInPixels(line, Graphics.FONT_TINY);
+        var badgeH = rowFontH * 78 / 100;
+        var badgeY = y + rowFontH * 11 / 100;
+        dc.setColor(lineColor(line), Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(x, badgeY, textW + 2 * padX, badgeH, badgeH / 4);
+        dc.setColor(lineTextColor(line), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + padX, badgeY + badgeH / 2, Graphics.FONT_TINY, line,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     // Truncates text with "…" so it fits in maxWidth pixels.

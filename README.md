@@ -7,7 +7,7 @@ next arrivals.
 > **This app is neither made nor endorsed by the CTA** (Chicago Transit Authority).
 > Data provided by CTA. See [PRIVACY.md](PRIVACY.md) for what data the app uses.
 
-> **Status:** milestone 4 of 6, plus a private Connect IQ Store beta (0.4.1).
+> **Status:** milestone 4 of 6, plus a private Connect IQ Store beta (0.4.2).
 > Live bus arrivals work. Train times are coded but wait on a Train Tracker key.
 > Next: testing on a real watch.
 
@@ -99,6 +99,6 @@ to pick up the new defaults.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). This app is neither made nor endorsed by the CTA
+MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE). This app is neither made nor endorsed by the CTA
 (Chicago Transit Authority), and is not affiliated with Garmin. "CTA" is a trademark
 of the Chicago Transit Authority, used here only to describe what the app works with.
