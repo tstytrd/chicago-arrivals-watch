@@ -163,15 +163,25 @@ class ArrivalsView extends WatchUi.View {
 
     private function drawMessage(dc as Dc, title as String, hint as String) as Void {
         var w = dc.getWidth();
-        var cy = dc.getHeight() / 2;
+        var h = dc.getHeight();
+        var cy = h / 2;
+        var hx = dc.getFontHeight(Graphics.FONT_XTINY);
+        // App name (not a CTA mark: CTA's developer guidelines forbid using its logo).
         dc.setColor(CTA_BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, cy - 90, Graphics.FONT_XTINY, "CTA", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, cy - 120 - hx, Graphics.FONT_XTINY, str(Rez.Strings.AppName),
+            Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var y = drawWrapped(dc, title, Graphics.FONT_SMALL, w / 2, cy - 50, w - 100);
+        var y = drawWrapped(dc, title, Graphics.FONT_SMALL, w / 2, cy - 115, w - 100);
         if (hint.length() > 0) {
             dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
-            drawWrapped(dc, hint, Graphics.FONT_XTINY, w / 2, y + 10, w - 110);
+            y = drawWrapped(dc, hint, Graphics.FONT_XTINY, w / 2, y + 8, w - 110);
         }
+        // Required notice, under the message on every message screen (including startup),
+        // kept high enough that the round screen is still wide for its two lines.
+        var noticeY = y + hx / 2;
+        dc.setColor(DIM, Graphics.COLOR_TRANSPARENT);
+        drawWrapped(dc, str(Rez.Strings.NotEndorsed), Graphics.FONT_XTINY, w / 2, noticeY,
+            chordWidth(w, h, noticeY + 2 * hx) - 30);
     }
 
     // Layout is computed from font heights, since users can scale fonts on the watch.

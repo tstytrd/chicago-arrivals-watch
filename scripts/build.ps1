@@ -1,13 +1,15 @@
 # Builds the watch app for the Forerunner 970 (or $env:CIQ_DEVICE).
 #   .\scripts\build.ps1            debug build  -> bin\CtaArrivals.prg
 #   .\scripts\build.ps1 -Release   release build (no debug info, no fake GPS)
+#   .\scripts\build.ps1 -Package   Connect IQ Store package -> bin\CtaArrivals.iq (always release)
 #
 # Default app settings come from watch\local.env (gitignored), then environment variables:
 #   RELAY_URL   e.g. https://cta-garmin-relay.<subdomain>.workers.dev
 #   APP_TOKEN   falls back to APP_TOKEN in relay\.dev.vars
 #   DEBUG_LAT / DEBUG_LON   debug builds only: skip GPS and use this spot (for the simulator)
 # Users can change the relay URL and token later in the Garmin Connect app.
-param([switch]$Release)
+param([switch]$Release, [switch]$Package)
+if ($Package) { $Release = $true }
 . "$PSScriptRoot\common.ps1"
 
 if (-not (Test-Path $DevKey)) { throw "Developer key not found at $DevKey. Run .\scripts\genkey.ps1 first." }
@@ -55,13 +57,20 @@ Set-Content -Path (Join-Path $genDir 'properties.xml') -Value $props -Encoding u
 if (-not $relayUrl) { Write-Warning "RELAY_URL is not set: the app will ask for it in the Garmin Connect app settings." }
 if ($useDebugPos)   { Write-Host "Debug build: using fixed position $dbgLat, $dbgLon instead of GPS." }
 
-$mcArgs = @('-f', (Join-Path $RepoRoot 'watch\monkey.jungle'),
-          '-d', $Device,
-          '-o', $OutPrg,
-          '-y', $DevKey,
-          '-w')
-if ($Release) { $mcArgs += '-r' }
+if ($Package) {
+    # Store package: builds for every product in the manifest.
+    $OutPrg = Join-Path $RepoRoot 'bin\CtaArrivals.iq'
+    $mcArgs = @('-f', (Join-Path $RepoRoot 'watch\monkey.jungle'), '-e', '-o', $OutPrg, '-y', $DevKey, '-w', '-r')
+} else {
+    $mcArgs = @('-f', (Join-Path $RepoRoot 'watch\monkey.jungle'),
+              '-d', $Device,
+              '-o', $OutPrg,
+              '-y', $DevKey,
+              '-w')
+    if ($Release) { $mcArgs += '-r' }
+}
 
 & (Join-Path $SdkBin 'monkeyc.bat') @mcArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-Write-Host "Built $OutPrg for $Device$(if ($Release) { ' (release)' })"
+if ($Package) { Write-Host "Built store package $OutPrg" }
+else { Write-Host "Built $OutPrg for $Device$(if ($Release) { ' (release)' })" }

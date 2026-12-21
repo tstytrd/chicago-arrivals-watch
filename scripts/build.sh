@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Builds the watch app. Pass --release for a release build (no debug info, no fake GPS).
+# Builds the watch app. Pass --release for a release build (no debug info, no fake GPS),
+# or --package for a Connect IQ Store package (bin/CtaArrivals.iq, always release).
 # Default app settings: see scripts/build.ps1 (watch/local.env, RELAY_URL, APP_TOKEN, DEBUG_LAT/LON).
 . "$(dirname "$0")/common.sh"
 [ -f "$DEV_KEY" ] || { echo "Developer key not found at $DEV_KEY. Run scripts/genkey.sh first." >&2; exit 1; }
 mkdir -p "$(dirname "$OUT_PRG")"
 
-release=0
+release=0; package=0
 [ "${1:-}" = "--release" ] && release=1
+[ "${1:-}" = "--package" ] && { release=1; package=1; }
 
 env_get() { # env_get NAME FILE -> value from environment, else from FILE
   local v="${!1:-}"
@@ -38,6 +40,12 @@ mkdir -p "$REPO_ROOT/watch/gen"
 [ -n "$relay_url" ] || echo "WARNING: RELAY_URL is not set: the app will ask for it in the Garmin Connect app settings." >&2
 [ -n "$dbg_lat" ] && echo "Debug build: using fixed position $dbg_lat, $dbg_lon instead of GPS."
 
+if [ $package -eq 1 ]; then
+  OUT_IQ="$REPO_ROOT/bin/CtaArrivals.iq"
+  monkeyc -f "$REPO_ROOT/watch/monkey.jungle" -e -o "$OUT_IQ" -y "$DEV_KEY" -w -r
+  echo "Built store package $OUT_IQ"
+  exit 0
+fi
 extra=()
 [ $release -eq 1 ] && extra+=(-r)
 monkeyc -f "$REPO_ROOT/watch/monkey.jungle" -d "$DEVICE" -o "$OUT_PRG" -y "$DEV_KEY" -w "${extra[@]+"${extra[@]}"}"

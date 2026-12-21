@@ -7,5 +7,6 @@
   "workers_dev": true,
   // No per-version preview URLs: only the deployed version answers.
   "preview_urls": false,
-  "observability": { "enabled": true }
+  // No request logs: the relay sees users' locations and keeps none of them (see PRIVACY.md).
+  "observability": { "enabled": false }
 }

@@ -1,5 +1,7 @@
 <strings>
-    <string id="AppName">CTA Arrivals</string>
+    <string id="AppName">Chicago Arrivals</string>
+    <!-- CTA developer guidelines: apps that mention CTA must say this. -->
+    <string id="NotEndorsed">Neither made nor endorsed by the CTA</string>
 
     <!-- Settings (shown in the Garmin Connect phone app) -->
     <string id="SettingRelayUrl">Relay URL</string>
