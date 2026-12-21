@@ -81,7 +81,7 @@ export async function arrivalsFor(nearby, env, now = Date.now()) {
       const r = await fetchTrain(s.id, env.CTA_TRAIN_KEY);
       value = r.error
         ? { arrivals: [], note: "Train times unavailable", error: true }
-        : { arrivals: r.arrivals, ...(r.arrivals.length ? {} : { note: "No arrivals" }) };
+        : { arrivals: r.arrivals, ...(r.arrivals.length ? {} : { note: r.endsHere ? "No departures listed" : "No arrivals" }) };
       remember(`t:${s.id}`, value, now);
     }
     results.set(`t:${s.id}`, value);

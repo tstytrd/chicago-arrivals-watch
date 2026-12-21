@@ -63,14 +63,22 @@ export function parseBus(body) {
   return out;
 }
 
-// Train Tracker ttarrivals JSON -> { arrivals: [...] } or { error }
+// Train Tracker ttarrivals JSON -> { arrivals: [...], endsHere? } or { error }
+// endsHere: every listed train ends its run at this station (a terminal whose
+// departures CTA hasn't listed yet).
 export function parseTrain(body) {
   const r = body && body.ctatt;
   if (!r) return { error: "bad train response" };
   if (r.errCd && r.errCd !== "0") return { error: "train data unavailable" };
   const now = parseTrainTime(r.tmst);
   const arrivals = [];
+  let skipped = 0;
   for (const e of r.eta || []) {
+    // A train ending its run here (Red to Howard at Howard) can't be boarded: skip it.
+    if (terminatesHere(e.destNm, e.staNm)) {
+      skipped++;
+      continue;
+    }
     let min = Math.round((parseTrainTime(e.arrT) - (parseTrainTime(e.prdt) || now)) / 60000);
     if (e.isApp === "1") min = 0;
     if (!Number.isFinite(min)) continue;
@@ -79,7 +87,17 @@ export function parseTrain(body) {
     if (e.isSch === "1") a.sch = true;
     arrivals.push(a);
   }
-  return { arrivals: arrivals.sort(byMinutes).slice(0, MAX_ARRIVALS) };
+  const out = { arrivals: arrivals.sort(byMinutes).slice(0, MAX_ARRIVALS) };
+  if (!arrivals.length && skipped) out.endsHere = true;
+  return out;
+}
+
+// True when a train's destination is the station it's arriving at.
+// Compares names without case, punctuation or a "(...)" suffix: "Howard" = "Howard".
+export function terminatesHere(destNm, staNm) {
+  const norm = (s) => String(s || "").replace(/\(.*\)/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const d = norm(destNm);
+  return d !== "" && d === norm(staNm);
 }
 
 function shortNote(msg) {
@@ -106,9 +124,10 @@ export async function fetchBus(stpids, key) {
   }
 }
 
-// One call per 'L' station (mapid).
+// One call per 'L' station (mapid). max=30 because at a terminal most of the first
+// results are trains ending there (skipped by parseTrain), not ones leaving.
 export async function fetchTrain(mapid, key) {
-  const url = `${TRAIN_URL}?key=${encodeURIComponent(key)}&mapid=${mapid}&max=10&outputType=JSON`;
+  const url = `${TRAIN_URL}?key=${encodeURIComponent(key)}&mapid=${mapid}&max=30&outputType=JSON`;
   try {
     return parseTrain(await getJson(url));
   } catch {

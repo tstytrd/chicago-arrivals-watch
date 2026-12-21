@@ -8,8 +8,8 @@ next arrivals.
 > Data provided by CTA. See [PRIVACY.md](PRIVACY.md) for what data the app uses.
 
 > **Status:** private Connect IQ Store beta (0.5.0), tested on a real Forerunner 970.
-> Live bus arrivals work. Train times are coded but wait on a Train Tracker key.
-> Next: train times, then a public store release.
+> Live bus and 'L' train arrivals work.
+> Next: a public store release.
 
 Supported watches: Forerunner 165, 255 (all sizes), 265/265S, 570 (42 and 47 mm),
 965 and 970; fenix 7, fenix 8 (43 and 47 mm); Venu 3, Venu X1; vivoactive 5 and 6.

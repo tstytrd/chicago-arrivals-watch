@@ -33,7 +33,10 @@ Example (`/arrivals` at Clark & Lake, trimmed):
 - `dir`: the bus direction's first letter (N/S/E/W).
 - `dly`: CTA marks the vehicle as delayed.
 - `sch`: the train time comes from the schedule, not live tracking.
-- `note`: appears when a stop has no arrivals ("No arrivals", "No service now", "Bus times unavailable", "Train times not set up").
+- `note`: appears when a stop has no arrivals ("No arrivals", "No service now", "No departures listed", "Bus times unavailable", "Train times not set up").
+- Trains ending their run at a station (a Red Line train to Howard, at Howard) are left out,
+  since riders there can't board them. At a terminal where CTA lists only those, the note
+  is "No departures listed".
 
 Arrivals are cached for 25 seconds per stop, and failures for 5 seconds, so a
 watch that keeps refreshing doesn't call CTA every time. A typical response is

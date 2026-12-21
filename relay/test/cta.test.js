@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { parseBus, parseTrain, parseBusTime } from "../src/cta.js";
+import { parseBus, parseTrain, parseBusTime, terminatesHere } from "../src/cta.js";
 import { arrivalsFor } from "../src/index.js";
 
 // Shapes follow CTA's Bus Tracker v3 and Train Tracker docs; values are made up.
@@ -115,4 +115,33 @@ test("arrivalsFor: CTA down -> note, not a crash; response stays small", async (
   assert.equal(out[1].note, "Bus times unavailable");
   assert.equal(out[0].note, "Train times unavailable");
   assert.ok(JSON.stringify({ stops: out }).length < 8000);
+});
+
+test("terminatesHere: same station, ignoring case, punctuation and (...)", () => {
+  assert.equal(terminatesHere("Howard", "Howard"), true);
+  assert.equal(terminatesHere("Harlem/Lake", "Harlem/Lake"), true);
+  assert.equal(terminatesHere("Kimball", "Kimball (Brown)"), true);
+  assert.equal(terminatesHere("95th/Dan Ryan", "Howard"), false);
+  assert.equal(terminatesHere("Harlem/Lake", "Harlem (Forest Park Branch)"), false);
+  assert.equal(terminatesHere("", "Howard"), false);
+  assert.equal(terminatesHere("Loop", undefined), false);
+});
+
+test("parseTrain: skips trains that end their run at this station", () => {
+  const eta = (rt, destNm, arr) => ({ staId: "40900", staNm: "Howard", rt, destNm,
+    prdt: "2026-12-21T14:00:00", arrT: arr, isApp: "0", isSch: "0", isDly: "0" });
+  const r = parseTrain({ ctatt: { tmst: "2026-12-21T14:00:00", errCd: "0", eta: [
+    eta("Red", "Howard", "2026-12-21T14:01:00"),
+    eta("Y", "Howard", "2026-12-21T14:02:00"),
+    eta("Red", "95th/Dan Ryan", "2026-12-21T14:03:00"),
+    eta("P", "Linden", "2026-12-21T14:05:00"),
+  ] } });
+  assert.deepEqual(r.arrivals.map((a) => `${a.route}>${a.dest}`), ["Red>95th/Dan Ryan", "Purple>Linden"]);
+});
+test("parseTrain: only trains ending here -> endsHere, no arrivals", () => {
+  const r = parseTrain({ ctatt: { tmst: "2026-12-21T14:00:00", errCd: "0", eta: [
+    { staNm: "Kimball", rt: "Brn", destNm: "Kimball", prdt: "2026-12-21T14:00:00", arrT: "2026-12-21T14:04:00", isApp: "0", isSch: "0", isDly: "0" },
+  ] } });
+  assert.deepEqual(r, { arrivals: [], endsHere: true });
+  assert.equal(parseTrain({ ctatt: { tmst: "2026-12-21T14:00:00", errCd: "0", eta: [] } }).endsHere, undefined);
 });
