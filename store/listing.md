@@ -56,8 +56,9 @@ Now works on more watches: Forerunner 165, 255, 265, 570, 965 and 970, fenix 7 a
 | ANT+ profiles | No |
 | Regional limits | No |
 | Cover image | `store/cover.png` (500x500) |
+| Hero image | `store/hero.png` (1440x720), made with `java tools/MakeHero.java store/screen-1.png store/screen-3.png store/hero.png` |
 | Device icons | No |
-| Screen images | `store/screen-*.png` |
+| Screen images | `store/screen-1.png` to `screen-5.png`, in that order (454x454) |
 | Email | jfuent2@proton.me |
 | Source code URL | https://github.com/tstytrd/chicago-arrivals-watch |
 | App migration | Yes |
