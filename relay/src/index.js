@@ -94,6 +94,24 @@ export async function arrivalsFor(nearby, env, now = Date.now()) {
   });
 }
 
+// Rate limits (bindings in wrangler.jsonc; skipped when a binding is missing, as in tests).
+// RL_INSTALL: per app install, keyed by the random X-Install-Id the watch generates once.
+// RL_IP: per IP address, looser, because phones on mobile networks often share one.
+// Neither key is stored: the limiter only keeps short-lived counters.
+export async function rateLimited(request, env) {
+  const install = (request.headers.get("x-install-id") || "").slice(0, 64);
+  if (install && env.RL_INSTALL) {
+    const { success } = await env.RL_INSTALL.limit({ key: install });
+    if (!success) return true;
+  }
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  if (ip && env.RL_IP) {
+    const { success } = await env.RL_IP.limit({ key: ip });
+    if (!success) return true;
+  }
+  return false;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -101,6 +119,9 @@ export default {
     if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
     if (url.pathname === "/health") return json({ ok: true });
     if (!tokenOk(request, env)) return json({ error: "unauthorized" }, 401);
+    if (await rateLimited(request, env)) {
+      return json({ error: "too many requests" }, 429, { "retry-after": "60" });
+    }
 
     if (url.pathname === "/nearby" || url.pathname === "/arrivals") {
       const p = parseLatLon(url.searchParams);

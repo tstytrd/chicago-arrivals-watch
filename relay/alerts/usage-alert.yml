@@ -1,0 +1,71 @@
+# Warns you when the relay's Cloudflare account nears the Workers Free plan's
+# 100,000 requests a day (it resets at midnight UTC).
+#
+# Runs in a separate PRIVATE repository, not this one: copy this file to
+# .github/workflows/usage-alert.yml there. Every two hours it reads today's request
+# count from Cloudflare's analytics and opens an issue at 50%, 80% and 95% (once per
+# level per day). Issues are opened by github-actions, so GitHub emails you about
+# them (you watch your own repositories by default). If the check itself fails, for
+# example because the token expired, GitHub emails you about the failed run.
+#
+# Repository secrets:
+#   CF_API_TOKEN   Cloudflare API token with only "Account Analytics: Read"
+#   CF_ACCOUNT_ID  your Cloudflare account ID
+name: Relay usage check
+
+on:
+  schedule:
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check today's Workers requests
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          DAILY_LIMIT: "100000"
+        run: |
+          set -euo pipefail
+          day=$(date -u +%F)
+          query='query($a:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:1,filter:{datetime_geq:$s,datetime_leq:$e}){sum{requests}}}}}'
+          body=$(jq -n --arg q "$query" --arg a "$CF_ACCOUNT_ID" \
+            --arg s "${day}T00:00:00Z" --arg e "$(date -u +%FT%TZ)" \
+            '{query: $q, variables: {a: $a, s: $s, e: $e}}')
+          resp=$(curl -sS --fail-with-body https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+            --data "$body")
+          if [ "$(echo "$resp" | jq '(.errors // []) | length')" != "0" ]; then
+            echo "Cloudflare returned errors:"; echo "$resp" | jq '.errors'; exit 1
+          fi
+          used=$(echo "$resp" | jq '[.data.viewer.accounts[0].workersInvocationsAdaptive[]?.sum.requests] | add // 0')
+          pct=$(( used * 100 / DAILY_LIMIT ))
+          echo "Requests today (UTC): $used of $DAILY_LIMIT ($pct%)"
+
+          level=0
+          for t in 50 80 95; do
+            if [ "$pct" -ge "$t" ]; then level=$t; fi
+          done
+          if [ "$level" = 0 ]; then exit 0; fi
+
+          title="Relay usage at ${level}% on ${day}"
+          if gh issue list -R "$GITHUB_REPOSITORY" --state all --limit 50 --json title -q '.[].title' \
+              | grep -qxF "$title"; then
+            echo "Already reported: $title"; exit 0
+          fi
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$(cat <<EOF
+          The relay's Cloudflare account has handled **$used** Worker requests today (UTC),
+          **$pct%** of the Workers Free plan's $DAILY_LIMIT a day. At 100%, Cloudflare
+          answers with error 1027 until midnight UTC, and the watch app shows a relay error.
+
+          Options: wait for the reset, lower the per-install limit in relay/wrangler.jsonc,
+          or move to the Workers Paid plan (\$5 a month).
+          EOF
+          )"

@@ -1,3 +1,18 @@
 project.manifest = manifest.xml
 # gen/ holds properties.xml, written by scripts/build.* (settings defaults; gitignored)
-base.resourcePath = resources;gen
+# icons/<size>/ holds the launcher icon in each size the supported watches use (65 px by default).
+base.resourcePath = resources;gen;icons/65
+fenix7.resourcePath = resources;gen;icons/40
+fr255.resourcePath = resources;gen;icons/40
+fr255m.resourcePath = resources;gen;icons/40
+fr255s.resourcePath = resources;gen;icons/40
+fr255sm.resourcePath = resources;gen;icons/40
+fr165.resourcePath = resources;gen;icons/54
+fr165m.resourcePath = resources;gen;icons/54
+fr57042mm.resourcePath = resources;gen;icons/54
+vivoactive6.resourcePath = resources;gen;icons/54
+vivoactive5.resourcePath = resources;gen;icons/56
+fenix843mm.resourcePath = resources;gen;icons/60
+fr265.resourcePath = resources;gen;icons/60
+fr265s.resourcePath = resources;gen;icons/60
+venu3.resourcePath = resources;gen;icons/70

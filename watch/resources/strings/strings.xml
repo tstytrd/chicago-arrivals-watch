@@ -23,6 +23,8 @@
     <string id="NotSetUpHint">Set Relay URL in the Garmin Connect app</string>
     <string id="BadToken">Wrong app token</string>
     <string id="BadTokenHint">Check App token in settings</string>
+    <string id="TooMany">Too many requests</string>
+    <string id="TooManyHint">Wait a minute, then press START</string>
     <string id="RelayError">Relay error</string>
     <string id="NoStops">No CTA stops nearby</string>
     <string id="NoStopsHint">Within 400 m of a bus stop or 800 m of a station</string>

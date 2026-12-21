@@ -8,5 +8,11 @@
   // No per-version preview URLs: only the deployed version answers.
   "preview_urls": false,
   // No request logs: the relay sees users' locations and keeps none of them (see PRIVACY.md).
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+  // Rate limits (see rateLimited in src/index.js). Counts are per Cloudflare location
+  // and approximate. namespace_id is any integer unique within your account.
+  "ratelimits": [
+    { "name": "RL_INSTALL", "namespace_id": "4101", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RL_IP", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } }
+  ]
 }

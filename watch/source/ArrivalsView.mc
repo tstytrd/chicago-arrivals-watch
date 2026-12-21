@@ -34,6 +34,8 @@ class ArrivalsView extends WatchUi.View {
     private var _maxOffset as Number = 0;  // overflow of the longest text on screen
     private var _frameMax as Number = 0;   // collected while drawing a frame
     private var _screenId as Object? = null; // the stop the marquee belongs to
+    // Layout distances are written for a 454 px screen and scaled by this factor.
+    private var _k as Float = 1.0;
 
     function initialize(model as Model) {
         View.initialize();
@@ -119,7 +121,8 @@ class ArrivalsView extends WatchUi.View {
     }
 
     function onMarqueeTick() as Void {
-        _offset += MARQUEE_STEP_PX;
+        var step = px(MARQUEE_STEP_PX);
+        _offset += step < 2 ? 2 : step;
         if (_offset >= _maxOffset) {
             _offset = _maxOffset;
             _timer.stop();
@@ -132,6 +135,8 @@ class ArrivalsView extends WatchUi.View {
     function onUpdate(dc as Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
+        var minDim = dc.getWidth() < dc.getHeight() ? dc.getWidth() : dc.getHeight();
+        _k = minDim / 454.0;
 
         var m = _model;
         if (m.stops.size() > 0) {
@@ -177,10 +182,10 @@ class ArrivalsView extends WatchUi.View {
         var hx = dc.getFontHeight(Graphics.FONT_XTINY);
         // App name (not a CTA mark: CTA's developer guidelines forbid using its logo).
         dc.setColor(CTA_BLUE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, cy - 120 - hx, Graphics.FONT_XTINY, str(Rez.Strings.AppName),
+        dc.drawText(w / 2, cy - px(120) - hx, Graphics.FONT_XTINY, str(Rez.Strings.AppName),
             Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var y = drawWrapped(dc, title, Graphics.FONT_SMALL, w / 2, cy - 115, w - 100);
+        var y = drawWrapped(dc, title, Graphics.FONT_SMALL, w / 2, cy - px(115), w - px(100));
         if (count != null) {
             dc.setColor(CTA_BLUE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, y, Graphics.FONT_NUMBER_MILD, count, Graphics.TEXT_JUSTIFY_CENTER);
@@ -188,14 +193,14 @@ class ArrivalsView extends WatchUi.View {
         }
         if (hint.length() > 0) {
             dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
-            y = drawWrapped(dc, hint, Graphics.FONT_XTINY, w / 2, y + 8, w - 110);
+            y = drawWrapped(dc, hint, Graphics.FONT_XTINY, w / 2, y + px(8), w - px(110));
         }
         // Required notice, under the message on every message screen (including startup),
         // kept high enough that the round screen is still wide for its two lines.
         var noticeY = y + hx / 2;
         dc.setColor(DIM, Graphics.COLOR_TRANSPARENT);
         drawWrapped(dc, str(Rez.Strings.NotEndorsed), Graphics.FONT_XTINY, w / 2, noticeY,
-            chordWidth(w, h, noticeY + 2 * hx) - 30);
+            chordWidth(w, h, noticeY + 2 * hx) - px(30));
     }
 
     // Layout is computed from font heights, since users can scale fonts on the watch.
@@ -224,20 +229,20 @@ class ArrivalsView extends WatchUi.View {
         // Stop name: centered if it fits, otherwise a scrolling marquee.
         y += hx * 85 / 100;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        var nameW = chordWidth(w, h, y) - 40;
+        var nameW = chordWidth(w, h, y) - px(40);
         drawMarquee(dc, stop["name"] as String, Graphics.FONT_SMALL, cx - nameW / 2, y, nameW, hs, true);
 
-        y += hs + 4;
+        y += hs + px(4);
         dc.setColor(0x333333, Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(cx - 150, y, cx + 150, y);
-        y += 6;
+        dc.drawLine(cx - px(150), y, cx + px(150), y);
+        y += px(6);
 
-        var footerTop = h - h / 20 - hx - 4;
+        var footerTop = h - h / 20 - hx - px(4);
         var arrivals = stop["arrivals"] as Array<Dictionary>?;
         if (arrivals == null || arrivals.size() == 0) {
             var note = stop["note"] instanceof String ? stop["note"] as String : str(Rez.Strings.NoStops);
             dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
-            drawWrapped(dc, note, Graphics.FONT_SMALL, cx, (y + footerTop) / 2 - hs, w - 120);
+            drawWrapped(dc, note, Graphics.FONT_SMALL, cx, (y + footerTop) / 2 - hs, w - px(120));
             return;
         }
 
@@ -248,7 +253,7 @@ class ArrivalsView extends WatchUi.View {
             // Narrowest point of this row, whether it sits above or below the center.
             var chord = chordWidth(w, h, y);
             var chordBottom = chordWidth(w, h, y + rowH);
-            var half = (chordBottom < chord ? chordBottom : chord) / 2 - 22;
+            var half = (chordBottom < chord ? chordBottom : chord) / 2 - px(22);
             var left = cx - half;
             var right = cx + half;
 
@@ -276,12 +281,21 @@ class ArrivalsView extends WatchUi.View {
             dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
             drawMarquee(dc, a["dest"] as String, Graphics.FONT_XTINY, left, y + ht * 80 / 100,
                 right - left, hx, false);
-            y += rowH + 4;
+            y += rowH + px(4);
         }
     }
 
-    // Width of the round screen at height y.
+    // Scales a distance written for a 454 px screen to this one.
+    private function px(n as Number) as Number {
+        return (n * _k + 0.5).toNumber();
+    }
+
+    // Width of the screen at height y: the full width on rectangular screens,
+    // the chord of the circle on round ones.
     private function chordWidth(w as Number, h as Number, y as Number) as Number {
+        if (System.getDeviceSettings().screenShape == System.SCREEN_SHAPE_RECTANGLE) {
+            return w;
+        }
         var r = w / 2.0;
         var dy = (y - h / 2.0).abs();
         if (dy >= r) {
@@ -317,7 +331,7 @@ class ArrivalsView extends WatchUi.View {
         }
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth() / 2, dc.getHeight() - dc.getHeight() / 20 - dc.getFontHeight(Graphics.FONT_XTINY), Graphics.FONT_XTINY,
-            fit(dc, text, Graphics.FONT_XTINY, 240), Graphics.TEXT_JUSTIFY_CENTER);
+            fit(dc, text, Graphics.FONT_XTINY, px(240)), Graphics.TEXT_JUSTIFY_CENTER);
     }
 
     // --- helpers ---
@@ -362,7 +376,7 @@ class ArrivalsView extends WatchUi.View {
     }
 
     private function drawLineBadge(dc as Dc, line as String, x as Number, y as Number, rowFontH as Number) as Void {
-        var padX = 10;
+        var padX = px(10);
         var textW = dc.getTextWidthInPixels(line, Graphics.FONT_TINY);
         var badgeH = rowFontH * 78 / 100;
         var badgeY = y + rowFontH * 11 / 100;

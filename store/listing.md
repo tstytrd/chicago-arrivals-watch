@@ -11,20 +11,40 @@ Chicago Arrivals (for CTA riders)
 
 ## Description (max 4000)
 
+Written for the public release, which should wait until train times work on the relay
+(the Train Tracker key is set). Until then, keep the app in beta.
+
 ```
-See the next CTA 'L' trains and buses near you, right on your wrist.
+Live CTA bus and 'L' train arrivals for wherever you're standing in Chicago, right on your wrist. No setup, no account.
 
-Open the app and it uses your watch's GPS to find the closest 'L' stations (within about half a mile) and bus stops (within about a quarter mile), then shows the next arrivals at each: route or line, direction, destination, and minutes away. Press UP/DOWN to move between stops and START to refresh. Long names scroll so you can read them in full.
+HOW IT WORKS
+Open the app. It finds your location with your watch's GPS, then shows the closest 'L' stations (within about half a mile) and bus stops (within about a quarter mile), nearest first. For each one you see the next arrivals: the bus route and direction or the train line, where it's headed, and how many minutes away.
 
-Needs your phone connected through Garmin Connect, and a relay server that holds your own CTA API keys. Setup instructions and source code: https://github.com/tstytrd/chicago-arrivals-watch
+- UP/DOWN (or swipe) to move between stops
+- START (or tap) to refresh
+- Train lines are shown in their official colors
+- Delayed trains are shown in orange, and times based on the schedule rather than live tracking in gray
+- Long stop names and destinations scroll so you can read them in full
+- Distances follow your watch's unit setting
 
-Data provided by CTA. This app is neither made nor endorsed by the CTA (Chicago Transit Authority).
+TIPS
+The first location fix works best outdoors with a clear view of the sky. If you recorded an activity in the last few minutes, the app uses that location right away.
+
+REQUIREMENTS
+Your phone must be nearby with the Garmin Connect app running, since arrival times come over its internet connection.
+
+PRIVACY
+Your location is used only to find nearby stops and is never stored. Details: https://github.com/tstytrd/chicago-arrivals-watch/blob/main/PRIVACY.md
+
+Free and open source: https://github.com/tstytrd/chicago-arrivals-watch
+Questions or problems: jfuent2@proton.me
+
+Data provided by CTA. This app is neither made nor endorsed by the CTA (Chicago Transit Authority), and is not affiliated with Garmin.
 ```
-
 ## What's New
 
 ```
-Finds your location faster, with a countdown while it searches. Train lines are shown as badges in the official CTA line colors.
+Now works on more watches: Forerunner 165, 255, 265, 570, 965 and 970, fenix 7 and 8, Venu 3, Venu X1, and vivoactive 5 and 6. Finds your location faster, with a countdown while it searches.
 ```
 
 ## Other fields
@@ -38,7 +58,7 @@ Finds your location faster, with a countdown while it searches. Train lines are 
 | Cover image | `store/cover.png` (500x500) |
 | Device icons | No |
 | Screen images | `store/screen-*.png` |
-| Email | A public contact address (not a personal one) |
+| Email | jfuent2@proton.me |
 | Source code URL | https://github.com/tstytrd/chicago-arrivals-watch |
 | App migration | Yes |
 | Monetization | No |

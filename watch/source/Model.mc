@@ -1,6 +1,7 @@
 import Toybox.Application;
 import Toybox.Communications;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Position;
 import Toybox.System;
 import Toybox.Time;
@@ -179,7 +180,7 @@ class Model {
         };
         var options = {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
-            :headers => { "X-App-Token" => setting("AppToken") },
+            :headers => { "X-App-Token" => setting("AppToken"), "X-Install-Id" => installId() },
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
         };
         Communications.makeWebRequest(url, params, options, method(:onResponse));
@@ -200,6 +201,9 @@ class Model {
             status = STATUS_READY;
         } else if (code == 401) {
             setError(Rez.Strings.BadToken, Rez.Strings.BadTokenHint);
+            return;
+        } else if (code == 429) {
+            setError(Rez.Strings.TooMany, Rez.Strings.TooManyHint);
             return;
         } else if (code == Communications.BLE_CONNECTION_UNAVAILABLE
                 || code == Communications.BLE_HOST_TIMEOUT
@@ -250,6 +254,22 @@ class Model {
             url = url.substring(0, url.length() - 1) as String;
         }
         return url;
+    }
+
+    // A random ID made once per install, so the relay can rate-limit each watch
+    // on its own. It is not tied to the user or the watch's serial number.
+    private function installId() as String {
+        var id = Application.Storage.getValue("installId");
+        if (id instanceof String) {
+            return id;
+        }
+        Math.srand(Time.now().value() ^ System.getTimer());
+        var s = "";
+        for (var i = 0; i < 4; i++) {
+            s += (Math.rand() & 0xFFFF).format("%04x") + ((Math.rand() & 0xFFFF)).format("%04x");
+        }
+        Application.Storage.setValue("installId", s);
+        return s;
     }
 
     private function setting(key as String) as String {

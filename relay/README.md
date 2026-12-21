@@ -39,6 +39,18 @@ Arrivals are cached for 25 seconds per stop, and failures for 5 seconds, so a
 watch that keeps refreshing doesn't call CTA every time. A typical response is
 under 1 KB.
 
+## Limits and alerts
+
+- **Rate limits** (`ratelimits` in `wrangler.jsonc`): 6 requests a minute per app
+  install (the watch sends a random `X-Install-Id`) and 60 a minute per IP address,
+  looser because phones on mobile networks often share one. Over the limit, the
+  relay answers 429 and the watch says "Too many requests".
+- **Usage alerts**: the Workers Free plan allows 100,000 requests a day per account.
+  [`alerts/usage-alert.yml`](alerts/usage-alert.yml) is a GitHub Actions workflow
+  that checks the count every two hours and opens an issue (which GitHub emails you
+  about) at 50%, 80% and 95%. Run it from a separate private repository; the file
+  explains the setup.
+
 ## Deploy your own
 
 1. Get CTA API keys from the [CTA Developer Center](https://www.transitchicago.com/developers/):

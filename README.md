@@ -1,15 +1,18 @@
 # Chicago Arrivals (for CTA riders)
 
-A Garmin Forerunner 970 app for CTA bus and 'L' train arrivals. Open the app and it
+A Garmin watch app for CTA bus and 'L' train arrivals. Open the app and it
 uses your GPS to show the nearest CTA bus stops and train stations with their
 next arrivals.
 
 > **This app is neither made nor endorsed by the CTA** (Chicago Transit Authority).
 > Data provided by CTA. See [PRIVACY.md](PRIVACY.md) for what data the app uses.
 
-> **Status:** milestone 4 of 6, plus a private Connect IQ Store beta (0.4.3).
+> **Status:** private Connect IQ Store beta (0.5.0), tested on a real Forerunner 970.
 > Live bus arrivals work. Train times are coded but wait on a Train Tracker key.
-> Next: testing on a real watch.
+> Next: train times, then a public store release.
+
+Supported watches: Forerunner 165, 255 (all sizes), 265/265S, 570 (42 and 47 mm),
+965 and 970; fenix 7, fenix 8 (43 and 47 mm); Venu 3, Venu X1; vivoactive 5 and 6.
 
 ## Using the app
 
@@ -26,8 +29,12 @@ orange minutes mean CTA reports a delay, and gray minutes mean a train time
 comes from the schedule rather than live tracking. The time at the bottom shows
 when the list was fetched.
 
+While it looks for your location, it counts down from 30 seconds, then says
+"Still looking" for up to a minute more.
+
 If something's wrong, the app says what: no GPS fix, phone not connected,
-relay not set up, wrong app token, relay error, or no CTA stops nearby.
+relay not set up, wrong app token, too many requests, relay error, or no CTA
+stops nearby.
 
 ## How it works
 
@@ -37,7 +44,7 @@ watch (Connect IQ) --phone--> relay (Cloudflare Worker) --> CTA Bus Tracker + Tr
 
 | Folder     | What it is                                                         |
 |------------|--------------------------------------------------------------------|
-| `watch/`   | Connect IQ watch app (Monkey C) for the Forerunner 970             |
+| `watch/`   | Connect IQ watch app (Monkey C). `watch/icons/` has the app icon in each size the watches use |
 | `relay/`   | Cloudflare Worker (free plan) that holds the CTA keys and returns small JSON. See [relay/README.md](relay/README.md) |
 | `data/`    | `stops.json` (CTA bus stops and 'L' stations) and the script that builds it from CTA's GTFS feed. See [data/README.md](data/README.md) |
 | `scripts/` | Build and simulator scripts (PowerShell for Windows, bash for Mac/Linux) |
@@ -47,7 +54,7 @@ watch (Connect IQ) --phone--> relay (Cloudflare Worker) --> CTA Bus Tracker + Tr
 ## Build the watch app
 
 You need:
-- The [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/), installed with the SDK Manager, with the **Forerunner 970** device downloaded.
+- The [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/), installed with the SDK Manager, with the devices listed in `watch/manifest.xml` downloaded (at least the **Forerunner 970**, the default; set `CIQ_DEVICE` to build or simulate another).
 - Java 11 or newer. Android Studio's bundled `jbr` works, and the scripts find it on their own.
 
 First, tell the build where your relay is. Copy `watch/local.env.example` to
