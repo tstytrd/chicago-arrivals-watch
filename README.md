@@ -4,8 +4,8 @@ CTA bus and 'L' train arrivals on a Garmin Forerunner 970. Open the app and it
 uses your GPS to show the nearest CTA bus stops and train stations with their
 next arrivals.
 
-> **Status:** milestone 1 of 6. A hello-world watch app builds and runs in the
-> simulator. The relay and live arrivals are not built yet.
+> **Status:** milestone 2 of 6. The watch app is still a hello-world screen.
+> The relay finds the nearest stops (`/nearby`). Live arrivals come in milestone 3.
 
 ## How it works
 
@@ -16,8 +16,8 @@ watch (Connect IQ) --phone--> relay (Cloudflare Worker) --> CTA Bus Tracker + Tr
 | Folder     | What it is                                                         |
 |------------|--------------------------------------------------------------------|
 | `watch/`   | Connect IQ watch app (Monkey C) for the Forerunner 970             |
-| `relay/`   | Cloudflare Worker (free plan) that holds the CTA keys and returns small JSON *(milestone 2–3)* |
-| `data/`    | Builds `stops.json` from CTA's GTFS feed *(milestone 2)*           |
+| `relay/`   | Cloudflare Worker (free plan) that holds the CTA keys and returns small JSON. See [relay/README.md](relay/README.md) |
+| `data/`    | `stops.json` (CTA bus stops and 'L' stations) and the script that builds it from CTA's GTFS feed. See [data/README.md](data/README.md) |
 | `scripts/` | Build and simulator scripts (PowerShell for Windows, bash for Mac/Linux) |
 | `tools/`   | `GenKey.java`: makes the developer signing key without openssl     |
 

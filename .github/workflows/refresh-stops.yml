@@ -1,0 +1,64 @@
+name: Refresh CTA stops
+
+# Weekly: rebuild data/stops.json from CTA's GTFS feed and open a PR if it changed.
+# Needs: Settings > Actions > General > Workflow permissions >
+#        "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  schedule:
+    - cron: "17 10 * * 1"   # Mondays 10:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-stops
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Build stops.json
+        run: python -I data/build_stops.py
+
+      - name: Test relay against the new stop list
+        working-directory: relay
+        run: npm test
+
+      - name: Open or update PR if stops changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- data/stops.json; then
+            echo "No stop changes."
+            exit 0
+          fi
+          branch=bot/refresh-stops
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add data/stops.json
+          git commit -m "Refresh CTA stops from GTFS feed"
+          git push --force origin "$branch"
+          stats="$(git diff --shortstat HEAD~1 -- data/stops.json)"
+          if gh pr view "$branch" --json state -q .state 2>/dev/null | grep -q OPEN; then
+            echo "PR already open; branch updated."
+          else
+            gh pr create --base main --head "$branch" \
+              --title "Refresh CTA stops" \
+              --body "Weekly rebuild of \`data/stops.json\` from CTA's GTFS feed. Relay tests passed. ${stats}"
+          fi
