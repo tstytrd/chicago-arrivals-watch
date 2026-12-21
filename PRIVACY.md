@@ -45,4 +45,5 @@ Data provided by CTA.
 
 ## Questions
 
-Open an issue at https://github.com/tstytrd/chicago-arrivals-watch/issues.
+Email jfuent2@proton.me, or open an issue at
+https://github.com/tstytrd/chicago-arrivals-watch/issues.
