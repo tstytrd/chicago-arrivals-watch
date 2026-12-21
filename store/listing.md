@@ -3,6 +3,10 @@
 Copy these into the Connect IQ developer dashboard when uploading `bin/CtaArrivals.iq`
 (built with `.\scripts\build.ps1 -Package`). Each upload needs a higher version.
 
+The public app and the private beta are separate store apps with separate app IDs:
+the public one is in `watch/manifest.xml`; the beta used `3a048e7225b344e8b08ea1ea52d12ef2`. To upload
+another beta build, put the beta ID back in the manifest for that build.
+
 ## Title (max 50)
 
 ```
