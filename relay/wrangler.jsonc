@@ -3,5 +3,9 @@
   "name": "cta-garmin-relay",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
+  // Served at https://cta-garmin-relay.<your-subdomain>.workers.dev
+  "workers_dev": true,
+  // No per-version preview URLs: only the deployed version answers.
+  "preview_urls": false,
   "observability": { "enabled": true }
 }

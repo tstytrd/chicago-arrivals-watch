@@ -1,6 +1,5 @@
 # Copy to .dev.vars for `wrangler dev` (.dev.vars is gitignored).
 # In production, set these with `npx wrangler secret put NAME` instead.
 APP_TOKEN=change-me
-# Milestone 3:
 # CTA_BUS_KEY=
 # CTA_TRAIN_KEY=

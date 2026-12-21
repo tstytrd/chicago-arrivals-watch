@@ -4,8 +4,9 @@ CTA bus and 'L' train arrivals on a Garmin Forerunner 970. Open the app and it
 uses your GPS to show the nearest CTA bus stops and train stations with their
 next arrivals.
 
-> **Status:** milestone 2 of 6. The watch app is still a hello-world screen.
-> The relay finds the nearest stops (`/nearby`). Live arrivals come in milestone 3.
+> **Status:** milestone 3 of 6. The relay is deployed and returns live bus
+> arrivals (`/arrivals`). Train times are coded but wait on a Train Tracker key.
+> The watch app is still a hello-world screen.
 
 ## How it works
 
