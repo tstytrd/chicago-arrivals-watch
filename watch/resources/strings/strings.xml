@@ -10,9 +10,12 @@
     <string id="SettingAppTokenPrompt">The APP_TOKEN secret set on your relay</string>
 
     <!-- Status messages -->
-    <string id="FindingGps">Finding your location</string>
+    <string id="FindingGps">Finding location</string>
     <string id="FindingGpsHint">Works best outdoors</string>
+    <string id="StillLooking">Still looking</string>
+    <string id="StillLookingHint">Keep the watch under open sky</string>
     <string id="NoGps">No GPS fix yet</string>
+    <string id="NoGpsHint">Go outside, then press START</string>
     <string id="Loading">Getting arrivals</string>
     <string id="NoPhone">Phone not connected</string>
     <string id="NoPhoneHint">Open Garmin Connect on your phone</string>

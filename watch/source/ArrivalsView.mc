@@ -142,26 +142,35 @@ class ArrivalsView extends WatchUi.View {
         }
 
         switch (m.status) {
-            case STATUS_GPS:
-                drawMessage(dc, str(Rez.Strings.FindingGps), str(Rez.Strings.FindingGpsHint));
+            case STATUS_GPS: {
+                // A 30 s countdown, then "Still looking" until the search gives up.
+                var left = m.countdownSeconds();
+                if (left > 0) {
+                    drawMessage(dc, str(Rez.Strings.FindingGps), str(Rez.Strings.FindingGpsHint),
+                        left.toString());
+                } else {
+                    drawMessage(dc, str(Rez.Strings.StillLooking), str(Rez.Strings.StillLookingHint), null);
+                }
                 break;
+            }
             case STATUS_NO_GPS:
-                drawMessage(dc, str(Rez.Strings.NoGps), str(Rez.Strings.RetryHint));
+                drawMessage(dc, str(Rez.Strings.NoGps), str(Rez.Strings.NoGpsHint), null);
                 break;
             case STATUS_LOADING:
-                drawMessage(dc, str(Rez.Strings.Loading), "");
+                drawMessage(dc, str(Rez.Strings.Loading), "", null);
                 break;
             case STATUS_READY:
-                drawMessage(dc, str(Rez.Strings.NoStops), str(Rez.Strings.NoStopsHint));
+                drawMessage(dc, str(Rez.Strings.NoStops), str(Rez.Strings.NoStopsHint), null);
                 break;
             default:
                 drawMessage(dc, m.errorTitle != null ? m.errorTitle as String : "",
-                    m.errorHint != null ? m.errorHint as String : "");
+                    m.errorHint != null ? m.errorHint as String : "", null);
                 break;
         }
     }
 
-    private function drawMessage(dc as Dc, title as String, hint as String) as Void {
+    // count: optional big number under the title (the GPS countdown).
+    private function drawMessage(dc as Dc, title as String, hint as String, count as String?) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
         var cy = h / 2;
@@ -172,6 +181,11 @@ class ArrivalsView extends WatchUi.View {
             Graphics.TEXT_JUSTIFY_CENTER);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         var y = drawWrapped(dc, title, Graphics.FONT_SMALL, w / 2, cy - 115, w - 100);
+        if (count != null) {
+            dc.setColor(CTA_BLUE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y, Graphics.FONT_NUMBER_MILD, count, Graphics.TEXT_JUSTIFY_CENTER);
+            y += dc.getFontHeight(Graphics.FONT_NUMBER_MILD);
+        }
         if (hint.length() > 0) {
             dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
             y = drawWrapped(dc, hint, Graphics.FONT_XTINY, w / 2, y + 8, w - 110);

@@ -24,7 +24,7 @@ Data provided by CTA. This app is neither made nor endorsed by the CTA (Chicago 
 ## What's New
 
 ```
-Train lines are shown as badges in the official CTA line colors. Added a NOTICE file.
+Finds your location faster, with a countdown while it searches. Train lines are shown as badges in the official CTA line colors.
 ```
 
 ## Other fields

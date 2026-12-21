@@ -17,7 +17,10 @@ enum Status {
 }
 
 class Model {
-    const GPS_TIMEOUT_MS = 45000;
+    const GPS_TIMEOUT_MS = 90000;
+    const COUNTDOWN_S = 30;      // countdown shown first; then "Still looking"
+    const RECENT_FIX_S = 120;    // use a position this fresh without searching
+    const FALLBACK_FIX_S = 1800; // after a failed search, accept one this old
 
     var status as Status = STATUS_GPS;
     var stops as Array<Dictionary> = [] as Array<Dictionary>;
@@ -30,6 +33,7 @@ class Model {
     private var _lon as Double?;
     private var _gpsTimer as Timer.Timer?;
     private var _listening as Boolean = false;
+    private var _gpsStart as Number = 0;    // System.getTimer() when the search began
 
     function initialize() {
     }
@@ -50,36 +54,103 @@ class Model {
             fetch();
             return;
         }
+        // A recent position (from this app, an activity or another app) is
+        // instant and works indoors.
+        if (useKnownPosition(RECENT_FIX_S)) {
+            return;
+        }
         status = STATUS_GPS;
         _listening = true;
-        Position.enableLocationEvents(Position.LOCATION_ONE_SHOT, method(:onPosition));
+        _gpsStart = System.getTimer();
+        Position.enableLocationEvents(locationOptions(), method(:onPosition));
+        // Ticks every second for the on-screen countdown, and ends the search.
         _gpsTimer = new Timer.Timer();
-        (_gpsTimer as Timer.Timer).start(method(:onGpsTimeout), GPS_TIMEOUT_MS, false);
+        (_gpsTimer as Timer.Timer).start(method(:onGpsTick), 1000, true);
         WatchUi.requestUpdate();
+    }
+
+    // Seconds left in the countdown shown while searching; 0 once it has run
+    // out (the screen then says "Still looking" until GPS_TIMEOUT_MS).
+    function countdownSeconds() as Number {
+        var left = COUNTDOWN_S - (System.getTimer() - _gpsStart) / 1000;
+        return left > 0 ? left : 0;
+    }
+
+    function onGpsTick() as Void {
+        if (System.getTimer() - _gpsStart >= GPS_TIMEOUT_MS) {
+            onGpsTimeout();
+        } else {
+            WatchUi.requestUpdate();
+        }
     }
 
     function stop() as Void {
         stopGps();
     }
 
+    // Continuous updates (stopped at the first real fix) with every satellite
+    // system the watch has: a one-shot request with GPS alone can take minutes.
+    private function locationOptions() as Dictionary {
+        var options = { :acquisitionType => Position.LOCATION_CONTINUOUS };
+        if (Position has :hasConfigurationSupport) {
+            if ((Position has :CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1_L5)
+                    && Position.hasConfigurationSupport(Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1_L5)) {
+                options[:configuration] = Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1_L5;
+            } else if ((Position has :CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1)
+                    && Position.hasConfigurationSupport(Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1)) {
+                options[:configuration] = Position.CONFIGURATION_GPS_GLONASS_GALILEO_BEIDOU_L1;
+            }
+        }
+        return options;
+    }
+
     function onPosition(info as Position.Info) as Void {
         var pos = info.position;
-        if (pos == null) {
-            return;
+        if (pos == null || info.accuracy < Position.QUALITY_POOR) {
+            return; // keep waiting for a real fix
         }
         stopGps();
-        var deg = pos.toDegrees();
-        _lat = deg[0].toDouble();
-        _lon = deg[1].toDouble();
+        setPosition(pos);
         fetch();
     }
 
     function onGpsTimeout() as Void {
         stopGps();
         if (status == STATUS_GPS) {
+            // No new fix: an older position is better than nothing.
+            if (useKnownPosition(FALLBACK_FIX_S)) {
+                return;
+            }
             status = STATUS_NO_GPS;
             WatchUi.requestUpdate();
         }
+    }
+
+    // Use the watch's last position if it is at most maxAgeS seconds old.
+    private function useKnownPosition(maxAgeS as Number) as Boolean {
+        var info = Position.getInfo();
+        var pos = info.position;
+        var when = info.when;
+        if (pos == null || when == null || info.accuracy == Position.QUALITY_NOT_AVAILABLE) {
+            return false;
+        }
+        var age = Time.now().subtract(when as Time.Moment).value();
+        if (age > maxAgeS) {
+            return false;
+        }
+        var deg = pos.toDegrees();
+        if (deg[0] == 0 && deg[1] == 0) {
+            return false; // no real position yet
+        }
+        setPosition(pos);
+        fetch();
+        return true;
+    }
+
+    private function setPosition(pos as Position.Location) as Void {
+        var deg = pos.toDegrees();
+        _lat = deg[0].toDouble();
+        _lon = deg[1].toDouble();
     }
 
     private function stopGps() as Void {

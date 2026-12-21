@@ -7,7 +7,7 @@ next arrivals.
 > **This app is neither made nor endorsed by the CTA** (Chicago Transit Authority).
 > Data provided by CTA. See [PRIVACY.md](PRIVACY.md) for what data the app uses.
 
-> **Status:** milestone 4 of 6, plus a private Connect IQ Store beta (0.4.2).
+> **Status:** milestone 4 of 6, plus a private Connect IQ Store beta (0.4.3).
 > Live bus arrivals work. Train times are coded but wait on a Train Tracker key.
 > Next: testing on a real watch.
 
