@@ -22,6 +22,9 @@ class Model {
     const COUNTDOWN_S = 30;      // countdown shown first; then "Still looking"
     const RECENT_FIX_S = 120;    // use a position this fresh without searching
     const FALLBACK_FIX_S = 1800; // after a failed search, accept one this old
+    const AUTO_REFRESH_MS = 30000;  // new arrival times this often while the app is open...
+    const AUTO_WINDOW_MS = 600000;  // ...for 10 minutes after the last button press or swipe
+    const IDLE_TICK_MS = 60000;     // after that: a redraw a minute, for the countdown
 
     var status as Status = STATUS_GPS;
     var stops as Array<Dictionary> = [] as Array<Dictionary>;
@@ -29,26 +32,122 @@ class Model {
     var updatedAt as Time.Moment?;    // when the shown stops were fetched
     var errorTitle as String?;
     var errorHint as String?;
+    var quiet as Boolean = false;     // the request in flight is an automatic refresh
 
     private var _lat as Double?;
     private var _lon as Double?;
     private var _gpsTimer as Timer.Timer?;
     private var _listening as Boolean = false;
     private var _gpsStart as Number = 0;    // System.getTimer() when the search began
+    private var _fixAfter as Number = 0;    // with a forced fix: ignore fixes older than this (Unix s)
+    private var _forced as Boolean = false; // this search must find a new fix (pull-down)
+    private var _autoTimer as Timer.Timer?;
+    private var _autoPeriod as Number = 0;
+    private var _paused as Boolean = false; // in the background (see pause)
+    private var _lastActive as Number = 0;  // System.getTimer() of the last button press or swipe
+    private var _fetchedAt as Number = 0;   // System.getTimer() when the shown times arrived
 
     function initialize() {
     }
 
-    // Get a fresh position, then arrivals. Also used by START / tap to refresh.
+    // Position, then arrivals. Used at startup and by START / tap: a position up to
+    // RECENT_FIX_S old is reused, so refreshing arrival times is quick.
     function refresh() as Void {
-        if (status == STATUS_LOADING || (status == STATUS_GPS && _listening)) {
+        start(false);
+    }
+
+    // Pull-down from the first stop: always waits for a new GPS fix, for when
+    // you've moved since the stops were loaded. The stops stay on screen meanwhile.
+    function relocate() as Void {
+        start(true);
+    }
+
+    // True while a new position or new arrivals are on the way.
+    function isRefreshing() as Boolean {
+        return status == STATUS_LOADING || (status == STATUS_GPS && _listening);
+    }
+
+    // Any button press or swipe: keeps automatic refreshes going for AUTO_WINDOW_MS.
+    function touch() as Void {
+        _lastActive = System.getTimer();
+        startAutoTimer(AUTO_REFRESH_MS);
+    }
+
+    // (Re)starts the tick timer at the given period, if it isn't already running at it.
+    private function startAutoTimer(periodMs as Number) as Void {
+        if (_autoTimer != null && _autoPeriod == periodMs) {
+            return;
+        }
+        stopAutoTimer();
+        _autoTimer = new Timer.Timer();
+        (_autoTimer as Timer.Timer).start(method(:onAutoTick), periodMs, true);
+        _autoPeriod = periodMs;
+    }
+
+    private function stopAutoTimer() as Void {
+        if (_autoTimer != null) {
+            (_autoTimer as Timer.Timer).stop();
+            _autoTimer = null;
+        }
+    }
+
+    // True while automatic refreshes run (not yet idle for AUTO_WINDOW_MS).
+    function autoActive() as Boolean {
+        return System.getTimer() - _lastActive < AUTO_WINDOW_MS;
+    }
+
+    // Whole minutes since the shown arrival times were fetched, to count them down.
+    function minutesSinceFetch() as Number {
+        return (System.getTimer() - _fetchedAt) / 60000;
+    }
+
+    // Every AUTO_REFRESH_MS: new arrival times for the same position (no GPS). After
+    // AUTO_WINDOW_MS without a button press or swipe, no more requests: the timer slows
+    // to once a minute and only redraws, so the times keep counting down and the footer
+    // says "START to update". In the background or after exiting, it stops entirely.
+    function onAutoTick() as Void {
+        if (!autoActive()) {
+            startAutoTimer(IDLE_TICK_MS);
+            WatchUi.requestUpdate();
+        } else if (stops.size() > 0 && _lat != null && !isRefreshing()) {
+            quiet = true;
+            fetch();
+        } else {
+            WatchUi.requestUpdate();
+        }
+    }
+
+    // The app went to the background (newer watches can keep it open there): stop GPS
+    // and every timer. resume() starts again when it's back on screen.
+    function pause() as Void {
+        _paused = true;
+        stopGps();
+        stopAutoTimer();
+    }
+
+    function resume() as Void {
+        if (!_paused) {
+            return; // also called when the app first opens: nothing to resume
+        }
+        _paused = false;
+        if (status == STATUS_GPS) {
+            status = STATUS_NO_GPS; // the paused search can't continue as it was
+        }
+        refresh();
+    }
+
+    private function start(forced as Boolean) as Void {
+        touch();
+        if (isRefreshing()) {
             return; // already working on it
         }
         if (relayUrl().length() == 0) {
             setError(Rez.Strings.NotSetUp, Rez.Strings.NotSetUpHint);
             return;
         }
-        var fixed = debugPosition();
+        // Debug builds use a fixed position, except for a pull-down, which uses real
+        // GPS (the simulator's Simulation > Set Position) so it can be tested.
+        var fixed = forced ? null : debugPosition();
         if (fixed != null) {
             _lat = fixed[0];
             _lon = fixed[1];
@@ -57,9 +156,11 @@ class Model {
         }
         // A recent position (from this app, an activity or another app) is
         // instant and works indoors.
-        if (useKnownPosition(RECENT_FIX_S)) {
+        if (!forced && useKnownPosition(RECENT_FIX_S)) {
             return;
         }
+        _forced = forced;
+        _fixAfter = Time.now().value() - 1;
         status = STATUS_GPS;
         _listening = true;
         _gpsStart = System.getTimer();
@@ -87,6 +188,7 @@ class Model {
 
     function stop() as Void {
         stopGps();
+        stopAutoTimer();
     }
 
     // Continuous updates (stopped at the first real fix) with every satellite
@@ -110,6 +212,9 @@ class Model {
         if (pos == null || info.accuracy < Position.QUALITY_POOR) {
             return; // keep waiting for a real fix
         }
+        if (_forced && info.when != null && (info.when as Time.Moment).value() < _fixAfter) {
+            return; // the fix from before the pull-down: wait for a new one
+        }
         stopGps();
         setPosition(pos);
         fetch();
@@ -118,8 +223,9 @@ class Model {
     function onGpsTimeout() as Void {
         stopGps();
         if (status == STATUS_GPS) {
-            // No new fix: an older position is better than nothing.
-            if (useKnownPosition(FALLBACK_FIX_S)) {
+            // No new fix: an older position is better than nothing, except after a
+            // pull-down, where it would look like an update that didn't happen.
+            if (!_forced && useKnownPosition(FALLBACK_FIX_S)) {
                 return;
             }
             status = STATUS_NO_GPS;
@@ -187,6 +293,7 @@ class Model {
     }
 
     function onResponse(code as Number, data as Dictionary or String or Null) as Void {
+        quiet = false;
         if (code == 200 && data instanceof Dictionary && data["stops"] instanceof Array) {
             var oldId = currentStopId();
             stops = data["stops"] as Array<Dictionary>;
@@ -198,6 +305,7 @@ class Model {
                 }
             }
             updatedAt = Time.now();
+            _fetchedAt = System.getTimer();
             status = STATUS_READY;
         } else if (code == 401) {
             setError(Rez.Strings.BadToken, Rez.Strings.BadTokenHint);
@@ -242,6 +350,7 @@ class Model {
     }
 
     private function setError(title as ResourceId, hint as ResourceId) as Void {
+        quiet = false;
         errorTitle = WatchUi.loadResource(title) as String;
         errorHint = WatchUi.loadResource(hint) as String;
         status = STATUS_ERROR;

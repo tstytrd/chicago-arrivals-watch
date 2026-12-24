@@ -12,6 +12,7 @@
     <!-- Status messages -->
     <string id="FindingGps">Finding location</string>
     <string id="FindingGpsHint">Works best outdoors</string>
+    <string id="Locating">Locating</string>
     <string id="StillLooking">Still looking</string>
     <string id="StillLookingHint">Keep the watch under open sky</string>
     <string id="NoGps">No GPS fix yet</string>
@@ -29,6 +30,8 @@
     <string id="NoStops">No CTA stops nearby</string>
     <string id="NoStopsHint">Within 400 m of a bus stop or 800 m of a station</string>
     <string id="RetryHint">Press START to retry</string>
+    <string id="StartToUpdate">START to update</string>
+    <string id="NoArrivals">No arrivals</string>
     <string id="Updating">Updating</string>
     <string id="Due">Due</string>
     <string id="Min">min</string>

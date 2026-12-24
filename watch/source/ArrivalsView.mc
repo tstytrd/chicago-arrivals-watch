@@ -37,12 +37,20 @@ class ArrivalsView extends WatchUi.View {
     // Layout distances are written for a 454 px screen and scaled by this factor.
     private var _k as Float = 1.0;
 
+    // Spinning circle arrow shown at the top while a refresh runs over the stops.
+    const SPIN_TICK_MS = 80;
+    const SPIN_STEP_DEG = 24;            // 300 degrees per second
+    private var _spinTimer as Timer.Timer = new Timer.Timer();
+    private var _spinning as Boolean = false;
+    private var _spin as Number = 0;     // current rotation, degrees
+
     function initialize(model as Model) {
         View.initialize();
         _model = model;
     }
 
     function onHide() as Void {
+        setSpinning(false);
         stopMarquee();
         _screenId = null; // restart from the beginning next time
     }
@@ -143,8 +151,10 @@ class ArrivalsView extends WatchUi.View {
             drawStop(dc, m.stops[m.index], m.index, m.stops.size());
             finishMarqueeFrame(m.stops[m.index]["id"]);
             drawFooter(dc);
+            setSpinning(m.isRefreshing() && !m.quiet);
             return;
         }
+        setSpinning(false);
 
         switch (m.status) {
             case STATUS_GPS: {
@@ -213,11 +223,15 @@ class ArrivalsView extends WatchUi.View {
         var ht = dc.getFontHeight(Graphics.FONT_TINY);
         var hs = dc.getFontHeight(Graphics.FONT_SMALL);
 
-        // Page indicator.
+        // Page indicator, or a spinning circle arrow while refreshing.
         var y = h / 20;
-        dc.setColor(DIM, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y, Graphics.FONT_XTINY, (idx + 1).toString() + "/" + count.toString(),
-            Graphics.TEXT_JUSTIFY_CENTER);
+        if (_model.isRefreshing() && !_model.quiet) {
+            drawSpinner(dc, cx, y + hx / 2, hx * 36 / 100);
+        } else {
+            dc.setColor(DIM, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, y, Graphics.FONT_XTINY, (idx + 1).toString() + "/" + count.toString(),
+                Graphics.TEXT_JUSTIFY_CENTER);
+        }
 
         // "TRAIN  300 ft"
         y += hx * 85 / 100;
@@ -238,9 +252,9 @@ class ArrivalsView extends WatchUi.View {
         y += px(6);
 
         var footerTop = h - h / 20 - hx - px(4);
-        var arrivals = stop["arrivals"] as Array<Dictionary>?;
-        if (arrivals == null || arrivals.size() == 0) {
-            var note = stop["note"] instanceof String ? stop["note"] as String : str(Rez.Strings.NoStops);
+        var arrivals = countedDown(stop["arrivals"] as Array<Dictionary>?);
+        if (arrivals.size() == 0) {
+            var note = stop["note"] instanceof String ? stop["note"] as String : str(Rez.Strings.NoArrivals);
             dc.setColor(GRAY, Graphics.COLOR_TRANSPARENT);
             drawWrapped(dc, note, Graphics.FONT_SMALL, cx, (y + footerTop) / 2 - hs, w - px(120));
             return;
@@ -309,7 +323,11 @@ class ArrivalsView extends WatchUi.View {
         var m = _model;
         var text = "";
         var color = DIM;
-        if (m.status == STATUS_LOADING || m.status == STATUS_GPS) {
+        if (m.status == STATUS_GPS) {
+            var left = m.countdownSeconds();
+            text = left > 0 ? str(Rez.Strings.Locating) + " " + left.toString() : str(Rez.Strings.StillLooking);
+            color = CTA_BLUE;
+        } else if (m.status == STATUS_LOADING && !m.quiet) {
             text = str(Rez.Strings.Updating);
             color = CTA_BLUE;
         } else if (m.status == STATUS_ERROR && m.errorTitle != null) {
@@ -318,6 +336,10 @@ class ArrivalsView extends WatchUi.View {
         } else if (m.status == STATUS_NO_GPS) {
             text = str(Rez.Strings.NoGps);
             color = DELAY;
+        } else if (m.updatedAt != null && !m.autoActive()) {
+            // Automatic refreshes have paused: say how to get new times.
+            text = str(Rez.Strings.StartToUpdate);
+            color = CTA_BLUE;
         } else if (m.updatedAt != null) {
             var t = Gregorian.info(m.updatedAt as Time.Moment, Time.FORMAT_SHORT);
             var hour = t.hour;
@@ -332,6 +354,73 @@ class ArrivalsView extends WatchUi.View {
         dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         dc.drawText(dc.getWidth() / 2, dc.getHeight() - dc.getHeight() / 20 - dc.getFontHeight(Graphics.FONT_XTINY), Graphics.FONT_XTINY,
             fit(dc, text, Graphics.FONT_XTINY, px(240)), Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    // Arrival times counted down by the minutes since they were fetched. Ones that
+    // would now be below zero (most likely gone) are left out until the next refresh.
+    private function countedDown(arrivals as Array<Dictionary>?) as Array<Dictionary> {
+        var out = [] as Array<Dictionary>;
+        if (arrivals == null) {
+            return out;
+        }
+        var elapsed = _model.minutesSinceFetch();
+        for (var i = 0; i < arrivals.size(); i++) {
+            var a = arrivals[i];
+            var min = (a["min"] as Number) - elapsed;
+            if (min >= 0) {
+                var copy = {} as Dictionary;
+                var keys = a.keys();
+                for (var k = 0; k < keys.size(); k++) {
+                    copy[keys[k]] = a[keys[k]];
+                }
+                copy["min"] = min;
+                out.add(copy);
+            }
+        }
+        return out;
+    }
+
+    // --- refresh spinner ---
+
+    private function setSpinning(on as Boolean) as Void {
+        if (on && !_spinning) {
+            _spinTimer.start(method(:onSpinTick), SPIN_TICK_MS, true);
+            _spinning = true;
+        } else if (!on && _spinning) {
+            _spinTimer.stop();
+            _spinning = false;
+            _spin = 0;
+        }
+    }
+
+    function onSpinTick() as Void {
+        _spin = (_spin + SPIN_STEP_DEG) % 360;
+        WatchUi.requestUpdate();
+    }
+
+    // A circular arrow (a 290 degree arc with an arrowhead), rotated by _spin.
+    private function drawSpinner(dc as Dc, cx as Number, cy as Number, r as Number) as Void {
+        var start = (90 - _spin + 360) % 360;   // arc starts here and runs clockwise
+        var end = (start - 290 + 360) % 360;
+        var pen = r / 4 < 2 ? 2 : r / 4;
+        dc.setColor(CTA_BLUE, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(pen);
+        dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, start, end);
+        dc.setPenWidth(1);
+        // Arrowhead at the end of the arc, pointing along the clockwise direction.
+        var a = Math.toRadians(end);
+        var px0 = cx + r * Math.cos(a);
+        var py0 = cy - r * Math.sin(a);
+        var tx = Math.sin(a);                   // clockwise tangent, screen coordinates
+        var ty = Math.cos(a);
+        var nx = Math.cos(a);                   // outward normal
+        var ny = -Math.sin(a);
+        var s = r * 0.75;
+        dc.fillPolygon([
+            [(px0 + tx * s).toNumber(), (py0 + ty * s).toNumber()],
+            [(px0 + nx * s * 0.8).toNumber(), (py0 + ny * s * 0.8).toNumber()],
+            [(px0 - nx * s * 0.8).toNumber(), (py0 - ny * s * 0.8).toNumber()]
+        ]);
     }
 
     // --- helpers ---

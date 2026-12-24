@@ -14,8 +14,19 @@ class CtaApp extends Application.AppBase {
         _model.refresh();
     }
 
+    // Leaving the app (BACK) ends it: GPS and all timers stop.
     function onStop(state as Dictionary?) as Void {
         _model.stop();
+    }
+
+    // Newer watches can keep an app open in the background: pause GPS and timers there,
+    // then refresh when it's back on screen.
+    function onInactive(state as Dictionary?) as Void {
+        _model.pause();
+    }
+
+    function onActive(state as Dictionary?) as Void {
+        _model.resume();
     }
 
     // Settings changed in the Garmin Connect app while running: reload with them.

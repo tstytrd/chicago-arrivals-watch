@@ -25,7 +25,9 @@ HOW IT WORKS
 Open the app. It finds your location with your watch's GPS, then shows the closest 'L' stations (within about half a mile) and bus stops (within about a quarter mile), nearest first. For each one you see the next arrivals: the bus route and direction or the train line, where it's headed, and how many minutes away.
 
 - UP/DOWN (or swipe) to move between stops
-- START (or tap) to refresh
+- Times update every 30 seconds while the app is open, and count down in between
+- START (or tap) to refresh right away
+- Moved? Pull down on the first stop (or press UP) to get your new location
 - Train lines are shown in their official colors
 - Delayed trains are shown in orange, and times based on the schedule rather than live tracking in gray
 - Long stop names and destinations scroll so you can read them in full
@@ -47,10 +49,8 @@ Data provided by CTA. This app is neither made nor endorsed by the CTA (Chicago 
 ```
 ## What's New
 
-```
-Now works on more watches: Forerunner 165, 255, 265, 570, 965 and 970, fenix 7 and 8, Venu 3, Venu X1, and vivoactive 5 and 6. Finds your location faster, with a countdown while it searches.
-```
-
+```n1.0.1: Arrival times now update every 30 seconds while the app is open and count down in between. Moved since you opened the app? Pull down on the first stop (or press UP) to get your new location.
+```n
 ## Other fields
 
 | Field | Value |

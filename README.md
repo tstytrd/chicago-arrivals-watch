@@ -7,9 +7,9 @@ next arrivals.
 > **This app is neither made nor endorsed by the CTA** (Chicago Transit Authority).
 > Data provided by CTA. See [PRIVACY.md](PRIVACY.md) for what data the app uses.
 
-> **Status:** private Connect IQ Store beta (0.5.0), tested on a real Forerunner 970.
+> **Status:** published in the [Connect IQ Store](https://apps.garmin.com/en-US/apps/6e44b6c8-a69c-46f3-aeec-7f4fe0e4abe7).
 > Live bus and 'L' train arrivals work.
-> Next: a public store release.
+> Next: pull-down to get a new location (1.0.1).
 
 Supported watches: Forerunner 165, 255 (all sizes), 265/265S, 570 (42 and 47 mm),
 965 and 970; fenix 7, fenix 8 (43 and 47 mm); Venu 3, Venu X1; vivoactive 5 and 6.
@@ -20,7 +20,9 @@ Open **Chicago Arrivals**. It gets a GPS fix, asks the relay (through your phone
 for nearby stops, and shows one stop per screen:
 
 - **UP/DOWN** or swipe: next or previous stop ('L' stations first, then buses, nearest first)
-- **START** or tap: refresh
+- **START** or tap: refresh now (reuses a GPS fix up to 2 minutes old)
+- **Pull down** on the first stop (swipe down, or UP): get a new GPS fix, for when you've
+  moved. A spinning arrow replaces the page number at the top while it searches.
 - **BACK**: exit
 
 Each arrival shows the route (in its line color for trains), the bus direction,
@@ -28,6 +30,12 @@ the destination, and the minutes until arrival. *Due* means it's arriving now,
 orange minutes mean CTA reports a delay, and gray minutes mean a train time
 comes from the schedule rather than live tracking. The time at the bottom shows
 when the list was fetched.
+
+While the app is open, arrival times update on their own every 30 seconds and count down
+in between. After 10 minutes without a button press or swipe, the updates pause (the
+bottom line says *START to update*) and the times only count down. Leaving the app
+with BACK closes it; on watches that keep apps open in the background, GPS and timers
+pause there.
 
 While it looks for your location, it counts down from 30 seconds, then says
 "Still looking" for up to a minute more.
