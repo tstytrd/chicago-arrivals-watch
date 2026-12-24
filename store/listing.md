@@ -47,10 +47,15 @@ Questions or problems: jfuent2@proton.me
 
 Data provided by CTA. This app is neither made nor endorsed by the CTA (Chicago Transit Authority), and is not affiliated with Garmin.
 ```
+
 ## What's New
 
-```n1.0.1: Arrival times now update every 30 seconds while the app is open and count down in between. Moved since you opened the app? Pull down on the first stop (or press UP) to get your new location.
-```n
+For 1.0.1:
+
+```
+Arrival times now update every 30 seconds while the app is open and count down in between. Moved since you opened the app? Pull down on the first stop (or press UP) to get your new location.
+```
+
 ## Other fields
 
 | Field | Value |

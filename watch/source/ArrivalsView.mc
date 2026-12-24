@@ -22,14 +22,20 @@ class ArrivalsView extends WatchUi.View {
     // their end while the longest one finishes, so they all restart together.
     const MARQUEE_START_MS = 2000;
     const MARQUEE_END_MS = 1000;
-    const MARQUEE_TICK_MS = 50;
-    const MARQUEE_STEP_PX = 4;          // 80 px per second
+    const MARQUEE_STEP_PX = 8;          // per tick: 80 px per second
     enum { HOLD_START, SCROLLING, HOLD_END }
 
+    // The marquee and the spinner share ONE timer: watches allow only a few
+    // timers per app, and going over the limit crashes it ("Too many timers").
+    // 10 redraws a second at most, which slower watches keep up with.
+    const ANIM_TICK_MS = 100;
+    private var _anim as Timer.Timer = new Timer.Timer();
+    private var _animRunning as Boolean = false;
+
     private var _model as Model;
-    private var _timer as Timer.Timer = new Timer.Timer();
-    private var _timerRunning as Boolean = false;
+    private var _marqueeOn as Boolean = false;
     private var _phase as Number = HOLD_START;
+    private var _phaseStart as Number = 0; // System.getTimer() when the phase began
     private var _offset as Number = 0;     // pixels scrolled on the shared timeline
     private var _maxOffset as Number = 0;  // overflow of the longest text on screen
     private var _frameMax as Number = 0;   // collected while drawing a frame
@@ -38,9 +44,7 @@ class ArrivalsView extends WatchUi.View {
     private var _k as Float = 1.0;
 
     // Spinning circle arrow shown at the top while a refresh runs over the stops.
-    const SPIN_TICK_MS = 80;
-    const SPIN_STEP_DEG = 24;            // 300 degrees per second
-    private var _spinTimer as Timer.Timer = new Timer.Timer();
+    const SPIN_STEP_DEG = 30;            // per tick: 300 degrees per second
     private var _spinning as Boolean = false;
     private var _spin as Number = 0;     // current rotation, degrees
 
@@ -89,7 +93,7 @@ class ArrivalsView extends WatchUi.View {
         }
         // New stop on screen (scrolled or refreshed into a different one): start over.
         var sameStop = _screenId != null && stopId != null && (_screenId as Object).equals(stopId);
-        if (!sameStop || !_timerRunning) {
+        if (!sameStop || !_marqueeOn) {
             _screenId = stopId;
             var wasScrolled = _offset > 0;
             startMarquee();
@@ -100,44 +104,63 @@ class ArrivalsView extends WatchUi.View {
     }
 
     private function startMarquee() as Void {
-        stopMarquee();
+        _marqueeOn = true;
         _phase = HOLD_START;
+        _phaseStart = System.getTimer();
         _offset = 0;
-        _timer.start(method(:onMarqueeHoldDone), MARQUEE_START_MS, false);
-        _timerRunning = true;
+        updateAnim();
     }
 
     private function stopMarquee() as Void {
-        if (_timerRunning) {
-            _timer.stop();
-            _timerRunning = false;
-        }
+        _marqueeOn = false;
         _offset = 0;
+        updateAnim();
     }
 
-    function onMarqueeHoldDone() as Void {
-        if (_phase == HOLD_START) {
-            _phase = SCROLLING;
-            _timer.start(method(:onMarqueeTick), MARQUEE_TICK_MS, true);
-        } else {
-            // End hold finished: back to the start and hold again.
-            _phase = HOLD_START;
-            _offset = 0;
-            _timer.start(method(:onMarqueeHoldDone), MARQUEE_START_MS, false);
+    // Runs the shared timer while the marquee or the spinner needs it.
+    private function updateAnim() as Void {
+        var want = _marqueeOn || _spinning;
+        if (want && !_animRunning) {
+            _anim.start(method(:onAnimTick), ANIM_TICK_MS, true);
+            _animRunning = true;
+        } else if (!want && _animRunning) {
+            _anim.stop();
+            _animRunning = false;
+        }
+    }
+
+    function onAnimTick() as Void {
+        var redraw = false;
+        if (_spinning) {
+            _spin = (_spin + SPIN_STEP_DEG) % 360;
+            redraw = true;
+        }
+        if (_marqueeOn) {
+            var now = System.getTimer();
+            if (_phase == HOLD_START) {
+                if (now - _phaseStart >= MARQUEE_START_MS) {
+                    _phase = SCROLLING;
+                }
+            } else if (_phase == SCROLLING) {
+                var step = px(MARQUEE_STEP_PX);
+                _offset += step < 2 ? 2 : step;
+                if (_offset >= _maxOffset) {
+                    _offset = _maxOffset;
+                    _phase = HOLD_END;
+                    _phaseStart = now;
+                }
+                redraw = true;
+            } else if (now - _phaseStart >= MARQUEE_END_MS) {
+                // End hold finished: back to the start and hold again.
+                _phase = HOLD_START;
+                _phaseStart = now;
+                _offset = 0;
+                redraw = true;
+            }
+        }
+        if (redraw) {
             WatchUi.requestUpdate();
         }
-    }
-
-    function onMarqueeTick() as Void {
-        var step = px(MARQUEE_STEP_PX);
-        _offset += step < 2 ? 2 : step;
-        if (_offset >= _maxOffset) {
-            _offset = _maxOffset;
-            _timer.stop();
-            _phase = HOLD_END;
-            _timer.start(method(:onMarqueeHoldDone), MARQUEE_END_MS, false);
-        }
-        WatchUi.requestUpdate();
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -383,19 +406,11 @@ class ArrivalsView extends WatchUi.View {
     // --- refresh spinner ---
 
     private function setSpinning(on as Boolean) as Void {
-        if (on && !_spinning) {
-            _spinTimer.start(method(:onSpinTick), SPIN_TICK_MS, true);
-            _spinning = true;
-        } else if (!on && _spinning) {
-            _spinTimer.stop();
-            _spinning = false;
+        if (on != _spinning) {
+            _spinning = on;
             _spin = 0;
+            updateAnim();
         }
-    }
-
-    function onSpinTick() as Void {
-        _spin = (_spin + SPIN_STEP_DEG) % 360;
-        WatchUi.requestUpdate();
     }
 
     // A circular arrow (a 290 degree arc with an arrowhead), rotated by _spin.

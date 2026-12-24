@@ -25,6 +25,7 @@ class Model {
     const AUTO_REFRESH_MS = 30000;  // new arrival times this often while the app is open...
     const AUTO_WINDOW_MS = 600000;  // ...for 10 minutes after the last button press or swipe
     const IDLE_TICK_MS = 60000;     // after that: a redraw a minute, for the countdown
+    const TICK_MS = 1000;
 
     var status as Status = STATUS_GPS;
     var stops as Array<Dictionary> = [] as Array<Dictionary>;
@@ -36,13 +37,15 @@ class Model {
 
     private var _lat as Double?;
     private var _lon as Double?;
-    private var _gpsTimer as Timer.Timer?;
+    // ONE timer for the model (GPS countdown, auto refresh, idle redraw): watches allow
+    // only a few timers per app, and going over the limit crashes it.
+    private var _tick as Timer.Timer?;
+    private var _sinceAuto as Number = 0;   // ms since the last auto refresh or idle redraw
+    private var _wasActive as Boolean = true;
     private var _listening as Boolean = false;
     private var _gpsStart as Number = 0;    // System.getTimer() when the search began
     private var _fixAfter as Number = 0;    // with a forced fix: ignore fixes older than this (Unix s)
     private var _forced as Boolean = false; // this search must find a new fix (pull-down)
-    private var _autoTimer as Timer.Timer?;
-    private var _autoPeriod as Number = 0;
     private var _paused as Boolean = false; // in the background (see pause)
     private var _lastActive as Number = 0;  // System.getTimer() of the last button press or swipe
     private var _fetchedAt as Number = 0;   // System.getTimer() when the shown times arrived
@@ -70,24 +73,22 @@ class Model {
     // Any button press or swipe: keeps automatic refreshes going for AUTO_WINDOW_MS.
     function touch() as Void {
         _lastActive = System.getTimer();
-        startAutoTimer(AUTO_REFRESH_MS);
+        startTicker();
     }
 
-    // (Re)starts the tick timer at the given period, if it isn't already running at it.
-    private function startAutoTimer(periodMs as Number) as Void {
-        if (_autoTimer != null && _autoPeriod == periodMs) {
+    private function startTicker() as Void {
+        if (_tick != null || _paused) {
             return;
         }
-        stopAutoTimer();
-        _autoTimer = new Timer.Timer();
-        (_autoTimer as Timer.Timer).start(method(:onAutoTick), periodMs, true);
-        _autoPeriod = periodMs;
+        _tick = new Timer.Timer();
+        (_tick as Timer.Timer).start(method(:onTick), TICK_MS, true);
+        _sinceAuto = 0;
     }
 
-    private function stopAutoTimer() as Void {
-        if (_autoTimer != null) {
-            (_autoTimer as Timer.Timer).stop();
-            _autoTimer = null;
+    private function stopTicker() as Void {
+        if (_tick != null) {
+            (_tick as Timer.Timer).stop();
+            _tick = null;
         }
     }
 
@@ -101,20 +102,37 @@ class Model {
         return (System.getTimer() - _fetchedAt) / 60000;
     }
 
-    // Every AUTO_REFRESH_MS: new arrival times for the same position (no GPS). After
-    // AUTO_WINDOW_MS without a button press or swipe, no more requests: the timer slows
-    // to once a minute and only redraws, so the times keep counting down and the footer
+    // Every second. While searching: redraws the countdown and ends the search after
+    // GPS_TIMEOUT_MS. Otherwise, every AUTO_REFRESH_MS: new arrival times for the same
+    // position (no GPS). After AUTO_WINDOW_MS without a button press or swipe, no more
+    // requests: only a redraw a minute, so the times keep counting down and the footer
     // says "START to update". In the background or after exiting, it stops entirely.
-    function onAutoTick() as Void {
-        if (!autoActive()) {
-            startAutoTimer(IDLE_TICK_MS);
-            WatchUi.requestUpdate();
-        } else if (stops.size() > 0 && _lat != null && !isRefreshing()) {
-            quiet = true;
-            fetch();
-        } else {
+    function onTick() as Void {
+        if (_listening) {
+            if (System.getTimer() - _gpsStart >= GPS_TIMEOUT_MS) {
+                onGpsTimeout();
+            } else {
+                WatchUi.requestUpdate();
+            }
+            return;
+        }
+        _sinceAuto += TICK_MS;
+        var active = autoActive();
+        if (active) {
+            if (_sinceAuto >= AUTO_REFRESH_MS) {
+                _sinceAuto = 0;
+                if (stops.size() > 0 && _lat != null && !isRefreshing()) {
+                    quiet = true;
+                    fetch();
+                } else {
+                    WatchUi.requestUpdate();
+                }
+            }
+        } else if (_wasActive || _sinceAuto >= IDLE_TICK_MS) {
+            _sinceAuto = 0;
             WatchUi.requestUpdate();
         }
+        _wasActive = active;
     }
 
     // The app went to the background (newer watches can keep it open there): stop GPS
@@ -122,7 +140,7 @@ class Model {
     function pause() as Void {
         _paused = true;
         stopGps();
-        stopAutoTimer();
+        stopTicker();
     }
 
     function resume() as Void {
@@ -165,10 +183,7 @@ class Model {
         _listening = true;
         _gpsStart = System.getTimer();
         Position.enableLocationEvents(locationOptions(), method(:onPosition));
-        // Ticks every second for the on-screen countdown, and ends the search.
-        _gpsTimer = new Timer.Timer();
-        (_gpsTimer as Timer.Timer).start(method(:onGpsTick), 1000, true);
-        WatchUi.requestUpdate();
+        WatchUi.requestUpdate(); // onTick redraws the countdown and ends the search
     }
 
     // Seconds left in the countdown shown while searching; 0 once it has run
@@ -178,17 +193,9 @@ class Model {
         return left > 0 ? left : 0;
     }
 
-    function onGpsTick() as Void {
-        if (System.getTimer() - _gpsStart >= GPS_TIMEOUT_MS) {
-            onGpsTimeout();
-        } else {
-            WatchUi.requestUpdate();
-        }
-    }
-
     function stop() as Void {
         stopGps();
-        stopAutoTimer();
+        stopTicker();
     }
 
     // Continuous updates (stopped at the first real fix) with every satellite
@@ -261,10 +268,6 @@ class Model {
     }
 
     private function stopGps() as Void {
-        if (_gpsTimer != null) {
-            (_gpsTimer as Timer.Timer).stop();
-            _gpsTimer = null;
-        }
         if (_listening) {
             Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPosition));
             _listening = false;
