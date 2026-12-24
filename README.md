@@ -9,7 +9,7 @@ next arrivals.
 
 > **Status:** published in the [Connect IQ Store](https://apps.garmin.com/en-US/apps/6e44b6c8-a69c-46f3-aeec-7f4fe0e4abe7).
 > Live bus and 'L' train arrivals work.
-> Next: pull-down to get a new location (1.0.1).
+> Current version: 1.0.3 (live-updating times, pull down for a new location).
 
 Supported watches: Forerunner 165, 255 (all sizes), 265/265S, 570 (42 and 47 mm),
 965 and 970; fenix 7, fenix 8 (43 and 47 mm); Venu 3, Venu X1; vivoactive 5 and 6.

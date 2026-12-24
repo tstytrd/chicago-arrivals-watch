@@ -50,11 +50,13 @@ Data provided by CTA. This app is neither made nor endorsed by the CTA (Chicago 
 
 ## What's New
 
-For 1.0.1:
+For 1.0.3:
 
 ```
-Arrival times now update every 30 seconds while the app is open and count down in between. Moved since you opened the app? Pull down on the first stop (or press UP) to get your new location.
+Arrival times now update every 30 seconds while the app is open and count down in between. Moved since you opened the app? Pull down on the first stop (or press UP) to get your new location. Also fixes a crash when pulling down.
 ```
+
+Version history: 1.0.0 first public release; 1.0.1 live-updating times and pull-down for a new location; 1.0.2 was skipped in the store; 1.0.3 fixes the pull-down crash (Too Many Timers) on the Forerunner 970 and other watches.
 
 ## Other fields
 
